@@ -27,3 +27,7 @@ Single-file offline web app (`index.html`) — open it, no install, no account.
 - Advanced: batch paragraphs, templates, custom vocabulary, history search, speaker labels, colloquial→written
 - Optional AI keys (max 5, free-first): device-only storage, excluded from exports, billed to you; local features work without a key
 - Privacy: local-first, no upload; one-tap wipe. Honest limits: dictation accuracy varies, some iPad Safari unsupported; English without a key converts headings only.
+
+## 授權
+
+MIT License 開源，冇廣告版、免費、任何人都可以用。見 [LICENSE](LICENSE)。
