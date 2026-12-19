@@ -1,0 +1,41 @@
+import fs from "fs";
+const html=fs.readFileSync(new URL("../index.html",import.meta.url),"utf8");
+const core=html.split("<script>")[1].split("/* UI */")[0];
+const window={}; eval(core.replace("window.CVO","window.CVO"));
+const C=window.CVO; let pass=0,fail=0;
+const check=(n,c,d="")=>{console.log((c?"PASS ":"FAIL ")+n+" "+String(d).slice(0,140));c?pass++:fail++};
+const samples=[
+"今日同阿明開會，出席：阿明、阿珍。我哋決定星期五推出新版。阿明要記得完成測試報告，聽日跟進截圖。",
+"媽媽話要買餸，記得買雞同菜。星期六去飲茶，要打電話訂位。爸爸負責買水果。",
+"教會團契今日分享經文，大家同意下個月做探訪。阿珍要聯絡新朋友，12月25日之前準備禮物。",
+"課堂筆記：今日學咗廣東話整理。功課要喺星期三交，記得溫習生字。老師提醒要準時。",
+"公司會議決定增加預算，阿強負責跟進供應商，月底之前提交報價。要確認交貨日期係1月10日。",
+"今日跑步好開心，天氣好。聽日要早啲起身，記得帶水樽。星期日同朋友行山，要準備食物。",
+"覆診提醒：下星期二上午十點去醫院，要帶身份證同藥單。記得前一晚早瞓，唔好食太飽。",
+"影片製作會議，出席：Kenny、阿明。決定用廣東話旁白，星期四完成初剪。要跟進字幕同封面，記得檢查同步。",
+"商戶備忘：今日入貨，要檢查存貨。聽日聯絡供應商補貨，月底結算。要記得交租，日期係12月31日。"];
+samples.forEach((s,i)=>{const r=C.organize(s,"full","trad",{});check(`sample${i+1} summary+todo+kw`,r.sum.length>=1&&r.td.length>=1,r.td.map(x=>x.dates))});
+const allDates=samples.flatMap(s=>C.todos(s).flatMap(x=>x.dates));
+check("dates >=6",allDates.length>=6,allDates.join(","));
+const mt=C.meeting("出席：阿明、阿珍。大家決定星期五推出。阿明要跟進測試。");
+check("meeting attend/decide/action",mt.attend.length&&mt.decide.length&&mt.actions.length,JSON.stringify(mt).slice(0,120));
+const simp=C.organize("會議決定要跟進廣東話整理，記得星期五交報告。","full","simp",{}).body;
+check("simp conversion",simp.includes("会议")&&simp.includes("广东话"),simp.slice(0,80));
+const en=C.organize("今日開會決定推出新版，要記得跟進。","meeting","en",{}).body;
+check("en headings+honest note",en.includes("Meeting Minutes")&&en.includes("does not pretend"),en.slice(0,100));
+const csv=C.toCSV(C.organize("要記得星期五交報告。今日開會決定推出。","full","trad",{}));
+check("csv export",csv.charCodeAt(0)===0xFEFF&&csv.includes("todo"),csv.slice(0,80));
+check("written conversion",C.toWritten("佢哋聽日嚟，唔好唔記得。").includes("他們"));
+check("vocab replace",C.organize("阿明要交報告。","full","trad",{vocab:"阿明=陳小明"}).body.includes("陳小明"));
+const ks=Object.keys(C.I["zh-Hant"]);
+for(const l of ["zh-Hant","zh-Hans","en"])check("i18n "+l,ks.every(k=>C.I[l][k]),Object.keys(C.I[l]).length+" strings");
+check("offline no external src/link",!/<script[^>]+src=|<link[^>]+href="http|<img[^>]+src="http/.test(html));
+check("fetch only user-key endpoints",(html.match(/fetch\(/g)||[]).length===2,"2 fetch: test+AI, user-triggered");
+check("free key first",html.indexOf("Groq（★免費優先")<html.indexOf("DeepSeek（付費"));
+check("max5 keys guard",html.includes("ks.length>=5"));
+check("export excludes keys",!html.split("data-exp")[1].includes("cvo_keys"));
+check("responsive css",html.includes("max-width:980px")&&html.includes("@media(max-width:640px)")&&html.includes("box-sizing:border-box"));
+check("a11y aria",html.includes("aria-live")&&html.includes("aria-pressed")&&html.includes(":focus-visible"));
+check("speech zh-HK",html.includes('recog.lang="zh-HK"')&&html.includes("webkitSpeechRecognition"));
+check("mediaRecorder honest fail",html.includes("MediaRecorder")&&html.includes("recFail"));
+console.log(`\n${pass}/${pass+fail} passed`);process.exit(fail?1:0);

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>粵語聲記 Cantonese Voice Organizer</title>
+<meta name="description" content="本機優先：錄音、廣東話聽寫、摘要、待辦、會議紀錄。Local-first Cantonese voice organizer.">
+<style>
+:root{--bg:#f4f7f5;--card:#fff;--ink:#17352b;--mut:#5b7167;--acc:#0e7a5f;--acc2:#f2a541;--line:#d8e4de;--fs:18px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);font-size:var(--fs);line-height:1.65}
+body.fs-s{--fs:16px}body.fs-l{--fs:22px}
+body.hc{--bg:#000;--card:#000;--ink:#fff;--mut:#e8e8e8;--acc:#00e5a0;--acc2:#ffd600;--line:#fff}
+body.rm *{transition:none!important;animation:none!important}
+.wrap{max-width:980px;margin:0 auto;padding:28px 20px 80px}
+header{text-align:center;padding:28px 10px 8px}h1{font-size:2em;margin:.2em 0} .sub{color:var(--mut)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:18px 0}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:2px solid var(--line);background:var(--card);border-radius:14px;padding:12px 20px;min-height:52px;transition:.15s}
+button:hover{border-color:var(--acc)}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700;font-size:1.15em;padding:16px 30px}
+body.hc button.primary{color:#000}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}body.hc button.on{color:#000}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;margin:26px 0;box-shadow:0 4px 18px rgba(0,0,0,.05)}
+.step{font-size:1.35em;margin:0 0 6px}.hint{color:var(--mut);margin:.3em 0 1em}
+.bigrow{display:flex;flex-wrap:wrap;gap:14px;margin:16px 0}.bigrow button{flex:1 1 200px;font-size:1.1em;padding:20px}
+textarea{width:100%;min-height:170px;border:2px solid var(--line);border-radius:14px;padding:16px;background:var(--card);resize:vertical}
+input[type=text],input[type=password],select{border:2px solid var(--line);border-radius:12px;padding:11px 14px;background:var(--card);min-height:50px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:16px 0}
+.pick{padding:22px 16px;text-align:left}.pick b{display:block;font-size:1.15em}.pick span{color:var(--mut);font-size:.92em}
+.pick.on span{color:inherit}
+#result{white-space:pre-wrap;border:2px dashed var(--line);border-radius:14px;padding:20px;min-height:140px;background:var(--bg)}
+#status{padding:14px 18px;border-radius:12px;background:#e7f4ee;margin:14px 0;display:none}
+body.hc #status{background:#123}
+details{margin:18px 0}summary{cursor:pointer;font-weight:700;padding:12px 0;font-size:1.1em}
+.keyslot{border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0;display:grid;gap:10px}
+label{font-weight:600}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+audio{width:100%;margin:12px 0}.small{font-size:.9em;color:var(--mut)}
+.hist{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+footer{text-align:center;color:var(--mut);padding:20px}
+@media(max-width:640px){.wrap{padding:16px 14px 60px}.card{padding:20px 16px}h1{font-size:1.6em}}
+</style></head><body>
+<div class="wrap">
+<header><div aria-hidden="true" style="font-size:2.4em">🎙️</div>
+<h1 data-i="title"></h1><p class="sub" data-i="subtitle"></p>
+<div class="bar" role="group" aria-label="language">
+<button data-lang="zh-Hant">繁體中文</button><button data-lang="zh-Hans">简体中文</button><button data-lang="en">English</button></div>
+<div class="bar">
+<button id="modeBtn"></button>
+<button id="fontBtn"></button>
+<button id="hcBtn" aria-pressed="false"></button>
+<button id="rmBtn" aria-pressed="false"></button>
+</div></header>
+<div id="status" role="status" aria-live="polite"></div>
+
+<section class="card" aria-labelledby="s1"><h2 class="step" id="s1" data-i="step1"></h2><p class="hint" data-i="step1h"></p>
+<div class="bigrow">
+<button id="recBtn">⏺ <span data-i="record"></span></button>
+<button id="stopBtn" disabled>⏹ <span data-i="stop"></span></button>
+<button id="asrBtn">🗣 <span data-i="asr"></span></button>
+</div>
+<p class="small" id="asrNote"></p>
+<div class="row"><label for="audioFile" data-i="upload"></label><input type="file" id="audioFile" accept="audio/*"></div>
+<audio id="player" controls hidden></audio>
+<label for="inputText" data-i="paste"></label>
+<textarea id="inputText" aria-label="input"></textarea>
+<div class="row"><button id="sampleBtn" data-i="sample"></button>
+<span class="advOnly"><input type="text" id="speakerName" aria-label="speaker"><button id="speakerBtn" data-i="addSpeaker"></button></span></div>
+</section>
+
+<section class="card" aria-labelledby="s2"><h2 class="step" id="s2" data-i="step2"></h2><p class="hint" data-i="step2h"></p>
+<div class="grid" id="purposeGrid" role="group"></div>
+<div class="row"><label data-i="outLang"></label>
+<button data-out="trad" class="outBtn"></button><button data-out="simp" class="outBtn"></button><button data-out="en" class="outBtn"></button>
+<label class="advOnly"><input type="checkbox" id="writtenChk"> <span data-i="written"></span></label></div>
+<p class="small" data-i="convNote"></p>
+<div class="bigrow"><button id="organizeBtn" class="primary">✨ <span data-i="organize"></span></button>
+<button id="aiBtn">🤖 <span data-i="aiEnhance"></span></button></div>
+</section>
+
+<section class="card" aria-labelledby="s3"><h2 class="step" id="s3" data-i="step3"></h2>
+<div id="result" tabindex="0" aria-live="polite"></div>
+<div class="bigrow"><button id="speakBtn">🔊 <span data-i="speak"></span></button>
+<button id="copyBtn">📋 <span data-i="copy"></span></button>
+<button id="shareBtn">↗ <span data-i="share"></span></button></div>
+<div class="row"><button data-exp="md">⬇ Markdown</button><button data-exp="txt">⬇ TXT</button><button data-exp="csv">⬇ CSV</button></div>
+</section>
+
+<section class="card advOnly" aria-labelledby="adv"><h2 class="step" id="adv" data-i="advanced"></h2>
+<details open><summary data-i="batch"></summary><p class="hint" data-i="batchH"></p>
+<button id="batchBtn" data-i="batchRun"></button><div id="batchOut"></div></details>
+<details><summary data-i="templates"></summary><div class="grid" id="tplGrid"></div></details>
+<details><summary data-i="vocab"></summary><p class="hint" data-i="vocabH"></p>
+<textarea id="vocab" style="min-height:90px" placeholder="阿明=陳小明"></textarea></details>
+<details open><summary data-i="history"></summary>
+<div class="row"><input type="text" id="histSearch" aria-label="history search"><button id="histClear" data-i="histClear"></button></div>
+<div id="histList"></div></details>
+</section>
+
+<section class="card" aria-labelledby="keyH"><h2 class="step" id="keyH" data-i="keys"></h2>
+<p class="hint" data-i="keysH"></p>
+<details><summary data-i="guide"></summary><ol id="guideList"></ol><p class="small" data-i="keyWarn"></p></details>
+<div id="keySlots"></div>
+<div class="row"><button id="addKey" data-i="addKey"></button></div>
+</section>
+
+<section class="card"><h2 class="step" data-i="privacy"></h2><p class="hint" data-i="privacyH"></p>
+<button id="wipeBtn">🧹 <span data-i="wipe"></span></button></section>
+<footer><span data-i="footer"></span> · v1.0.0</footer>
+</div>
+<script>
+"use strict";
+const I={
+"zh-Hant":{title:"粵語聲記",subtitle:"錄音或貼文字，一鍵整理成摘要、待辦同會議紀錄。本機優先，唔上傳。",modeSimple:"一般模式",modeAdv:"進階模式",font:"字體大小",hc:"高對比",rm:"減少動畫",
+step1:"第 1 步：錄音或貼文字",step1h:"可以錄音、用瀏覽器廣東話聽寫、上載音檔播放，或者直接貼上文字。",record:"開始錄音",stop:"停止",asr:"廣東話聽寫（瀏覽器）",upload:"上載音檔播放：",paste:"文字內容：",sample:"填入範例",addSpeaker:"加入說話人標記",speakerPh:"說話人名稱，例如：阿明",
+step2:"第 2 步：揀用途，一鍵整理",step2h:"本機整理唔使用網絡；摘要係抽取原文關鍵句，唔會作嘢。",outLang:"輸出：",trad:"繁體",simp:"简体",en:"English",written:"口語轉書面語（常用詞）",convNote:"繁簡轉換用常用字對照表，專有名詞請自行核對；英文版只轉標題同結構，正文保留原文，唔扮翻譯（有 AI Key 先可真翻譯）。",organize:"一鍵整理",aiEnhance:"用我嘅 AI Key 增強／翻譯",
+step3:"第 3 步：閱讀、朗讀、分享",speak:"朗讀結果",copy:"複製",share:"分享",advanced:"進階功能",batch:"批量段落整理",batchH:"將文字用空行分段，逐段出摘要同待辦。",batchRun:"逐段整理",templates:"範本庫（撳一下填入）",vocab:"自訂詞彙表",vocabH:"每行「錯字=正確詞」，整理時自動替換（人名、術語）。",history:"歷史紀錄（只存呢部裝置）",histClear:"清除歷史",histSearch:"搜尋歷史…",
+keys:"AI Agent Key（可選，最多 5 個）",keysH:"無 Key 都用到全部本機功能。有 Key 先可以 AI 增強摘要同真翻譯，文字會直接由你瀏覽器送去你揀嘅供應商，費用由你自己戶口支付。",guide:"點申請？推薦同逐步引導",keyWarn:"安全：Key 只存呢部裝置（localStorage），匯出唔會包含 Key；唔好將 Key 傳畀任何人，唔好喺共用電腦儲存。",addKey:"＋ 加一個 Key",provider:"供應商",keyPh:"貼上你嘅 API Key",basePh:"Base URL（OpenAI 相容）",modelPh:"模型名稱",test:"測試連線",del:"刪除",useThis:"用呢個",
+privacy:"私隱",privacyH:"錄音、文字、歷史只存呢部裝置，唔上傳去我哋伺服器（根本無伺服器）。只有你主動撳 AI 增強／測試連線，先會連去你自己揀嘅供應商。瀏覽器聽寫可能用瀏覽器供應商服務，請留意。",wipe:"一鍵清除全部本機資料",footer:"本機優先 · 離線可用（聽寫同 AI 除外）",
+p_summary:"摘要",p_summary_d:"抽取關鍵句",p_todo:"待辦清單",p_todo_d:"要做嘅事＋日期",p_meeting:"會議紀錄",p_meeting_d:"出席／決議／行動",p_keywords:"關鍵詞",p_keywords_d:"最常出現嘅詞",p_full:"完整整理",p_full_d:"摘要＋待辦＋關鍵詞＋原文",
+recording:"錄音中…撳停止完成。",recDone:"錄音完成，可以播放；轉文字請用聽寫、貼文字或自帶 Key。",recFail:"錄音失敗：瀏覽器唔畀用麥克風或唔支援。你可以貼文字，或者檢查瀏覽器權限再試。",asrOn:"聽寫中…請講廣東話。",asrOff:"聽寫已停止。",asrNo:"呢個瀏覽器唔支援語音辨識（例如部分 iPad Safari）。誠實降級：請貼上文字，或者用自帶 AI Key 嘅服務轉寫後貼返嚟。",asrYes:"呢個瀏覽器支援廣東話聽寫（zh-HK）；準確度視乎環境同瀏覽器服務，重要內容請核對。",asrErr:"聽寫出錯：",empty:"請先錄音聽寫或者貼上文字。",done:"整理完成（本機運算，無上傳）。",copied:"已複製。",noResult:"未有結果，請先整理。",noKey:"未設定 AI Key：本機功能照用；想 AI 增強請喺下面加 Key。",aiWait:"連去你嘅供應商中…",aiFail:"AI 連線失敗：",aiDone:"AI 增強完成（由你嘅供應商回覆）。",testOk:"連線成功。",testMock:"模擬測試成功（mock Key，唔會真連線）。",wiped:"已清除全部本機資料（包括 Key 同歷史）。",shared:"已開啟分享。",shareFallback:"呢個瀏覽器唔支援分享，已改為複製。",speakNo:"呢個瀏覽器唔支援朗讀。",histEmpty:"未有歷史紀錄。",load:"載入",maxKey:"最多 5 個 Key。",audioReady:"音檔已載入，可以播放；轉文字請用聽寫／貼文字／自帶 Key，唔會自動上傳。",
+h_summary:"摘要",h_todo:"待辦事項",h_meeting:"會議紀錄",h_attend:"出席",h_decide:"決議",h_action:"行動事項",h_kw:"關鍵詞",h_orig:"原文",h_date:"日期",none:"（未偵測到，請自行補充）",enNote:"Note: body text is kept in the original language — this tool does not pretend to translate without your AI key."},
+"zh-Hans":{title:"粤语声记",subtitle:"录音或贴文字，一键整理成摘要、待办和会议纪录。本机优先，不上传。",modeSimple:"一般模式",modeAdv:"进阶模式",font:"字体大小",hc:"高对比",rm:"减少动画",
+step1:"第 1 步：录音或贴文字",step1h:"可以录音、用浏览器广东话听写、上传音档播放，或直接贴上文字。",record:"开始录音",stop:"停止",asr:"广东话听写（浏览器）",upload:"上传音档播放：",paste:"文字内容：",sample:"填入范例",addSpeaker:"加入说话人标记",speakerPh:"说话人名称，例如：阿明",
+step2:"第 2 步：选用途，一键整理",step2h:"本机整理不使用网络；摘要是抽取原文关键句，不会编造。",outLang:"输出：",trad:"繁體",simp:"简体",en:"English",written:"口语转书面语（常用词）",convNote:"繁简转换用常用字对照表，专有名词请自行核对；英文版只转标题和结构，正文保留原文，不假装翻译（有 AI Key 才可真翻译）。",organize:"一键整理",aiEnhance:"用我的 AI Key 增强／翻译",
+step3:"第 3 步：阅读、朗读、分享",speak:"朗读结果",copy:"复制",share:"分享",advanced:"进阶功能",batch:"批量段落整理",batchH:"将文字用空行分段，逐段出摘要和待办。",batchRun:"逐段整理",templates:"范本库（点一下填入）",vocab:"自定义词汇表",vocabH:"每行「错字=正确词」，整理时自动替换（人名、术语）。",history:"历史纪录（只存这部装置）",histClear:"清除历史",histSearch:"搜寻历史…",
+keys:"AI Agent Key（可选，最多 5 个）",keysH:"无 Key 都能用全部本机功能。有 Key 才可 AI 增强摘要和真翻译，文字会直接由你的浏览器送到你选的供应商，费用由你自己账户支付。",guide:"如何申请？推荐和逐步引导",keyWarn:"安全：Key 只存这部装置（localStorage），导出不包含 Key；不要把 Key 传给任何人，不要在共用电脑储存。",addKey:"＋ 加一个 Key",provider:"供应商",keyPh:"贴上你的 API Key",basePh:"Base URL（OpenAI 相容）",modelPh:"模型名称",test:"测试连线",del:"删除",useThis:"用这个",
+privacy:"隐私",privacyH:"录音、文字、历史只存这部装置，不上传到我们的服务器（根本没有服务器）。只有你主动点 AI 增强／测试连线，才会连到你自己选的供应商。浏览器听写可能用浏览器供应商服务，请留意。",wipe:"一键清除全部本机资料",footer:"本机优先 · 离线可用（听写和 AI 除外）",
+p_summary:"摘要",p_summary_d:"抽取关键句",p_todo:"待办清单",p_todo_d:"要做的事＋日期",p_meeting:"会议纪录",p_meeting_d:"出席／决议／行动",p_keywords:"关键词",p_keywords_d:"最常出现的词",p_full:"完整整理",p_full_d:"摘要＋待办＋关键词＋原文",
+recording:"录音中…点停止完成。",recDone:"录音完成，可以播放；转文字请用听写、贴文字或自带 Key。",recFail:"录音失败：浏览器不允许用麦克风或不支持。你可以贴文字，或检查浏览器权限再试。",asrOn:"听写中…请讲广东话。",asrOff:"听写已停止。",asrNo:"这个浏览器不支持语音辨识（例如部分 iPad Safari）。诚实降级：请贴上文字，或用自带 AI Key 的服务转写后贴回来。",asrYes:"这个浏览器支持广东话听写（zh-HK）；准确度视乎环境和浏览器服务，重要内容请核对。",asrErr:"听写出错：",empty:"请先录音听写或贴上文字。",done:"整理完成（本机运算，无上传）。",copied:"已复制。",noResult:"未有结果，请先整理。",noKey:"未设定 AI Key：本机功能照用；想 AI 增强请在下面加 Key。",aiWait:"连到你的供应商中…",aiFail:"AI 连线失败：",aiDone:"AI 增强完成（由你的供应商回复）。",testOk:"连线成功。",testMock:"模拟测试成功（mock Key，不会真连线）。",wiped:"已清除全部本机资料（包括 Key 和历史）。",shared:"已开启分享。",shareFallback:"这个浏览器不支持分享，已改为复制。",speakNo:"这个浏览器不支持朗读。",histEmpty:"未有历史纪录。",load:"载入",maxKey:"最多 5 个 Key。",audioReady:"音档已载入，可以播放；转文字请用听写／贴文字／自带 Key，不会自动上传。",
+h_summary:"摘要",h_todo:"待办事项",h_meeting:"会议纪录",h_attend:"出席",h_decide:"决议",h_action:"行动事项",h_kw:"关键词",h_orig:"原文",h_date:"日期",none:"（未侦测到，请自行补充）",enNote:"Note: body text is kept in the original language — this tool does not pretend to translate without your AI key."},
+"en":{title:"Cantonese Voice Organizer",subtitle:"Record or paste text, then organize into a summary, to-dos and meeting minutes. Local-first, no upload.",modeSimple:"Simple mode",modeAdv:"Advanced mode",font:"Font size",hc:"High contrast",rm:"Reduce motion",
+step1:"Step 1: Record or paste text",step1h:"Record audio, use browser Cantonese dictation, upload audio to play, or paste text directly.",record:"Start recording",stop:"Stop",asr:"Cantonese dictation (browser)",upload:"Upload audio to play:",paste:"Text:",sample:"Insert sample",addSpeaker:"Add speaker label",speakerPh:"Speaker name, e.g. Ming",
+step2:"Step 2: Pick a purpose, organize",step2h:"Local organizing uses no network; the summary extracts key sentences from your text — nothing invented.",outLang:"Output:",trad:"繁體",simp:"简体",en:"English",written:"Colloquial → written (common words)",convNote:"Trad/Simp conversion uses a common-character table — check proper nouns. English output converts headings/structure only and keeps the body original; it does not pretend to translate (real translation needs your AI key).",organize:"Organize now",aiEnhance:"Enhance / translate with my AI key",
+step3:"Step 3: Read, listen, share",speak:"Read result aloud",copy:"Copy",share:"Share",advanced:"Advanced",batch:"Batch paragraph organizing",batchH:"Split text by blank lines; summarize and extract to-dos per paragraph.",batchRun:"Organize each paragraph",templates:"Template library (tap to fill)",vocab:"Custom vocabulary",vocabH:"One per line: wrong=correct. Applied when organizing (names, terms).",history:"History (this device only)",histClear:"Clear history",histSearch:"Search history…",
+keys:"AI Agent Keys (optional, max 5)",keysH:"All local features work without a key. With a key you can AI-enhance and truly translate; text goes directly from your browser to your chosen provider, billed to your own account.",guide:"How to apply — recommendations & steps",keyWarn:"Safety: keys stay on this device (localStorage), exports never include keys. Never share a key; don't store one on a shared computer.",addKey:"+ Add a key",provider:"Provider",keyPh:"Paste your API key",basePh:"Base URL (OpenAI-compatible)",modelPh:"Model name",test:"Test connection",del:"Delete",useThis:"Use this",
+privacy:"Privacy",privacyH:"Audio, text and history stay on this device; nothing is uploaded to us (there is no server). Only when you tap AI enhance / test does it connect to your own chosen provider. Browser dictation may use your browser vendor's service.",wipe:"Clear all local data",footer:"Local-first · Works offline (except dictation & AI)",
+p_summary:"Summary",p_summary_d:"Key sentences",p_todo:"To-do list",p_todo_d:"Tasks + dates",p_meeting:"Meeting minutes",p_meeting_d:"Attendees / decisions / actions",p_keywords:"Keywords",p_keywords_d:"Most frequent terms",p_full:"Full organize",p_full_d:"Summary + to-dos + keywords + original",
+recording:"Recording… tap Stop to finish.",recDone:"Recording done — you can play it back. For text, use dictation, paste text, or your own key.",recFail:"Recording failed: microphone blocked or unsupported. Paste text instead, or check browser permissions.",asrOn:"Dictating… please speak Cantonese.",asrOff:"Dictation stopped.",asrNo:"This browser does not support speech recognition (e.g. some iPad Safari). Honest fallback: paste text, or transcribe with your own AI-key service and paste it back.",asrYes:"This browser supports Cantonese dictation (zh-HK); accuracy depends on environment and browser service — check important content.",asrErr:"Dictation error: ",empty:"Please dictate or paste text first.",done:"Done (computed locally, no upload).",copied:"Copied.",noResult:"No result yet — organize first.",noKey:"No AI key set: local features still work. Add a key below for AI enhancement.",aiWait:"Connecting to your provider…",aiFail:"AI connection failed: ",aiDone:"AI enhancement done (from your provider).",testOk:"Connection OK.",testMock:"Mock test OK (mock key, no real connection).",wiped:"All local data cleared (including keys and history).",shared:"Share opened.",shareFallback:"Sharing unsupported here — copied instead.",speakNo:"Speech synthesis unsupported in this browser.",histEmpty:"No history yet.",load:"Load",maxKey:"Maximum 5 keys.",audioReady:"Audio loaded for playback. For text use dictation / paste / your own key — nothing uploads automatically.",
+h_summary:"Summary",h_todo:"To-dos",h_meeting:"Meeting Minutes",h_attend:"Attendees",h_decide:"Decisions",h_action:"Action items",h_kw:"Keywords",h_orig:"Original text",h_date:"Date",none:"(none detected — please add)",enNote:"Note: body text is kept in the original language — this tool does not pretend to translate without your AI key."}};
+const PROVIDERS=[
+{name:"Ollama（★本地私隱：完全本機唔上傳）",base:"http://localhost:11434/v1",model:"qwen2.5:7b",url:"https://ollama.com/download",note:"本地運行：安裝 Ollama→ollama pull qwen2.5:7b（約4.7GB，要8GB+ RAM）→Key 填 ollama 即可。私隱敏感內容優先用本地。注意瀏覽器可能攔截 localhost/CORS，要喺 Ollama 設定 OLLAMA_ORIGINS=*。"},
+{name:"LM Studio（★本地私隱：完全本機唔上傳）",base:"http://localhost:1234/v1",model:"qwen2.5-7b-instruct",url:"https://lmstudio.ai/",note:"本地運行：安裝 LM Studio→下載模型（7B 約4-5GB，要8GB+ RAM）→開 Local Server→Key 填 lm-studio。"},
+{name:"Groq（★免費優先：免費額度、唔使綁卡、快）",base:"https://api.groq.com/openai/v1",model:"llama-3.3-70b-versatile",url:"https://console.groq.com/keys",note:"申請：註冊→API Keys→Create→貼返嚟。"},
+{name:"DeepSeek（付費可選、平、中文好）",base:"https://api.deepseek.com/v1",model:"deepseek-chat",url:"https://platform.deepseek.com/api_keys",note:"申請：註冊→API Keys→建立→充值少量→貼返嚟。"},
+{name:"OpenRouter（付費可選、多模型一 Key）",base:"https://openrouter.ai/api/v1",model:"openai/gpt-4o-mini",url:"https://openrouter.ai/keys",note:"申請：註冊→Keys→Create→充值→貼返嚟。"},
+{name:"OpenAI（付費可選、質素穩）",base:"https://api.openai.com/v1",model:"gpt-4o-mini",url:"https://platform.openai.com/api-keys",note:"申請：註冊→API keys→Create→綁付款→貼返嚟。"},
+{name:"自訂 Custom（OpenAI 相容）",base:"",model:"",url:"",note:"填你供應商嘅 Base URL 同模型名。"}];
+const T2S={"們":"们","這":"这","個":"个","為":"为","麼":"么","時":"时","會":"会","議":"议","決":"决","辦":"办","應":"应","該":"该","還":"还","進":"进","過":"过","來":"来","點":"点","開":"开","關":"关","門":"门","問":"问","題":"题","記":"记","錄":"录","語":"语","話":"话","說":"说","聽":"听","寫":"写","讀":"读","書":"书","長":"长","樂":"乐","歡":"欢","愛":"爱","國":"国","廣":"广","東":"东","灣":"湾","港":"港","裡":"里","後":"后","現":"现","實":"实","際":"际","發":"发","達":"达","選":"选","擇":"择","買":"买","賣":"卖","錢":"钱","銀":"银","費":"费","價":"价","員":"员","師":"师","學":"学","習":"习","課":"课","試":"试","驗":"验","證":"证","認":"认","識":"识","讓":"让","給":"给","對":"对","將":"将","從":"从","與":"与","並":"并","無":"无","萬":"万","億":"亿","總":"总","結":"结","續":"续","維":"维","護":"护","環":"环","境":"境","經":"经","濟":"济","產":"产","業":"业","務":"务","場":"场","處":"处","備":"备","複":"复","雜":"杂","簡":"简","單":"单","雙":"双","邊":"边","遠":"远","近":"近","運":"运","動":"动","車":"车","馬":"马","龍":"龙","鳳":"凤","鳥":"鸟","魚":"鱼","貓":"猫","狗":"狗","飯":"饭","飲":"饮","茶":"茶","湯":"汤","麵":"面","餅":"饼","雞":"鸡","鴨":"鸭","豬":"猪","牛":"牛","羊":"羊","蝦":"虾","蟹":"蟹","蔥":"葱","薑":"姜","鹽":"盐","糖":"糖","醬":"酱","醋":"醋","油":"油","頭":"头","臉":"脸","眼":"眼","耳":"耳","鼻":"鼻","口":"口","手":"手","腳":"脚","心":"心","腦":"脑","醫":"医","藥":"药","院":"院","診":"诊","療":"疗","健":"健","康":"康","體":"体","檢":"检","查":"查","預":"预","約":"约","請":"请","謝":"谢","對":"对","唔":"唔","嘅":"嘅","喺":"喺","佢":"佢","哋":"哋","咗":"咗","冇":"冇","嚟":"嚟","嗰":"嗰","咁":"咁","乜":"乜","嘢":"嘢","邊":"边","幾":"几","多":"多","少":"少","大":"大","小":"小","新":"新","舊":"旧","好":"好","壞":"坏","快":"快","慢":"慢","早":"早","晚":"晚","今":"今","明":"明","昨":"昨","週":"周","星期":"星期","月":"月","日":"日","號":"号","鐘":"钟","分":"分","秒":"秒","點":"点","半":"半","刻":"刻","準":"准","備":"备","準":"准","確":"确","認":"认","真":"真","假":"假","錯":"错","對":"对","齊":"齐","全":"全","部":"部","份":"份","組":"组","織":"织","領":"领","導":"导","管":"管","理":"理","計":"计","劃":"划","策":"策","略":"略","目":"目","標":"标","成":"成","功":"功","效":"效","率":"率","質":"质","量":"量","數":"数","據":"据","資":"资","料":"料","檔":"档","案":"案","電":"电","腦":"脑","網":"网","絡":"络","線":"线","上":"上","下":"下","載":"载","傳":"传","輸":"输","儲":"储","存":"存","刪":"删","除":"除","增":"增","加":"加","減":"减","少":"少","修":"修","改":"改","編":"编","輯":"辑","製":"制","作":"作","設":"设","計":"计","開":"开","發":"发","測":"测","試":"试","維":"维","護":"护","升":"升","級":"级","版":"版","本":"本","權":"权","限":"限","私":"私","隱":"隐","安":"安","全":"全","保":"保","護":"护","風":"风","險":"险","評":"评","估":"估","報":"报","告":"告","審":"审","核":"核","批":"批","准":"准","簽":"签","署":"署","合":"合","約":"约","條":"条","款":"款","細":"细","則":"则","規":"规","範":"范","標":"标","準":"准","流":"流","程":"程","步":"步","驟":"骤","階":"阶","段":"段","期":"期","限":"限","截":"截","止":"止","延":"延","遲":"迟","提":"提","前":"前","優":"优","先":"先","次":"次","序":"序","排":"排","列":"列","清":"清","單":"单","項":"项","目":"目","任":"任","務":"务","責":"责","任":"任","人":"人","跟":"跟","進":"进","回":"回","覆":"覆","確":"确","認":"认","完":"完","成":"成","交":"交","付":"付","驗":"验","收":"收","反":"反","饋":"馈","意":"意","見":"见","建":"建","議":"议","討":"讨","論":"论","決":"决","定":"定","同":"同","意":"意","通":"通","過":"过","反":"反","對":"对","棄":"弃","權":"权","投":"投","票":"票","選":"选","舉":"举","提":"提","名":"名","候":"候","選":"选","人":"人","當":"当","選":"选","就":"就","職":"职","辭":"辞","職":"职","退":"退","休":"休","假":"假","期":"期","病":"病","假":"假","事":"事","假":"假","年":"年","假":"假","加":"加","班":"班","薪":"薪","金":"金","獎":"奖","金":"金","津":"津","貼":"贴","補":"补","助":"助","福":"福","利":"利","保":"保","險":"险","強":"强","積":"积","金":"金","稅":"税","務":"务","財":"财","務":"务","預":"预","算":"算","支":"支","出":"出","收":"收","入":"入","利":"利","潤":"润","虧":"亏","損":"损","投":"投","資":"资","融":"融","資":"资","貸":"贷","款":"款","利":"利","息":"息","匯":"汇","率":"率","股":"股","票":"票","基":"基","金":"金","債":"债","券":"券","市":"市","場":"场","行":"行","業":"业","競":"竞","爭":"争","客":"客","戶":"户","服":"服","務":"务","產":"产","品":"品","品":"品","牌":"牌","推":"推","廣":"广","宣":"宣","傳":"传","營":"营","銷":"销","銷":"销","售":"售","訂":"订","單":"单","交":"交","貨":"货","運":"运","輸":"输","倉":"仓","庫":"库","存":"存","貨":"货","採":"采","購":"购","供":"供","應":"应","商":"商","合":"合","作":"作","夥":"伙","伴":"伴","聯":"联","盟":"盟","團":"团","隊":"队","部":"部","門":"门","組":"组","別":"别","分":"分","工":"工","協":"协","作":"作","溝":"沟","通":"通","協":"协","調":"调","統":"统","籌":"筹","安":"安","排":"排","調":"调","度":"度","監":"监","督":"督","指":"指","導":"导","培":"培","訓":"训","教":"教","育":"育","學":"学","習":"习","成":"成","長":"长","發":"发","展":"展","晉":"晋","升":"升","考":"考","核":"核","績":"绩","效":"效","獎":"奖","懲":"惩","激":"激","勵":"励","文":"文","化":"化","價":"价","值":"值","觀":"观","願":"愿","景":"景","使":"使","命":"命","宗":"宗","旨":"旨","原":"原","則":"则","誠":"诚","信":"信","責":"责","任":"任","創":"创","新":"新","卓":"卓","越":"越","團":"团","結":"结","合":"合","作":"作","共":"共","贏":"赢","持":"持","續":"续","改":"改","進":"进","優":"优","化":"化","提":"提","升":"升","效":"效","率":"率","降":"降","低":"低","成":"成","本":"本","增":"增","加":"加","收":"收","益":"益","創":"创","造":"造","價":"价","值":"值","滿":"满","足":"足","客":"客","戶":"户","需":"需","求":"求","超":"超","越":"越","期":"期","望":"望","建":"建","立":"立","信":"信","任":"任","長":"长","期":"期","關":"关","係":"系","互":"互","利":"利","共":"共","贏":"赢","社":"社","會":"会","責":"责","任":"任","環":"环","境":"境","保":"保","護":"护","可":"可","持":"持","續":"续","發":"发","展":"展","綠":"绿","色":"色","低":"低","碳":"碳","節":"节","能":"能","減":"减","排":"排","循":"循","環":"环","再":"再","用":"用","廢":"废","物":"物","處":"处","理":"理","污":"污","染":"染","防":"防","治":"治","生":"生","態":"态","平":"平","衡":"衡","自":"自","然":"然","資":"资","源":"源","節":"节","約":"约","保":"保","護":"护","動":"动","物":"物","植":"植","物":"物","森":"森","林":"林","海":"海","洋":"洋","河":"河","流":"流","湖":"湖","泊":"泊","山":"山","脈":"脉","平":"平","原":"原","高":"高","原":"原","盆":"盆","地":"地","沙":"沙","漠":"漠","草":"草","原":"原","濕":"湿","地":"地","島":"岛","嶼":"屿","半":"半","島":"岛","海":"海","峽":"峡","海":"海","灣":"湾","港":"港","口":"口","碼":"码","頭":"头","機":"机","場":"场","車":"车","站":"站","地":"地","鐵":"铁","巴":"巴","士":"士","的":"的","士":"士","電":"电","車":"车","渡":"渡","輪":"轮","船":"船","飛":"飞","機":"机","火":"火","車":"车","高":"高","鐵":"铁","公":"公","路":"路","橋":"桥","隧":"隧","道":"道","交":"交","通":"通","燈":"灯","斑":"斑","馬":"马","線":"线","行":"行","人":"人","天":"天","橋":"桥","地":"地","下":"下","通":"通","道":"道","停":"停","車":"车","場":"场","加":"加","油":"油","站":"站","維":"维","修":"修","廠":"厂","洗":"洗","車":"车","店":"店","租":"租","車":"车","公":"公","司":"司","旅":"旅","行":"行","社":"社","酒":"酒","店":"店","餐":"餐","廳":"厅","咖":"咖","啡":"啡","店":"店","商":"商","場":"场","超":"超","市":"市","便":"便","利":"利","店":"店","藥":"药","房":"房","醫":"医","院":"院","診":"诊","所":"所","學":"学","校":"校","大":"大","學":"学","圖":"图","書":"书","館":"馆","博":"博","物":"物","館":"馆","美":"美","術":"术","館":"馆","體":"体","育":"育","館":"馆","游":"游","泳":"泳","池":"池","公":"公","園":"园","廣":"广","場":"场","市":"市","場":"场","街":"街","市":"市","夜":"夜","市":"市","廟":"庙","教":"教","堂":"堂","寺":"寺","院":"院","清":"清","真":"真","寺":"寺","道":"道","觀":"观","祠":"祠","堂":"堂","墓":"墓","地":"地","殯":"殡","儀":"仪","館":"馆","婚":"婚","禮":"礼","宴":"宴","會":"会","廳":"厅","會":"会","議":"议","中":"中","心":"心","展":"展","覽":"览","館":"馆","劇":"剧","院":"院","電":"电","影":"影","院":"院","音":"音","樂":"乐","廳":"厅","歌":"歌","劇":"剧","院":"院","舞":"舞","台":"台","表":"表","演":"演","節":"节","目":"目","活":"活","動":"动","賽":"赛","事":"事","比":"比","賽":"赛","錦":"锦","標":"标","賽":"赛","奧":"奥","運":"运","會":"会","世":"世","界":"界","盃":"杯","聯":"联","賽":"赛","球":"球","隊":"队","球":"球","員":"员","教":"教","練":"练","裁":"裁","判":"判","觀":"观","眾":"众","粉":"粉","絲":"丝","支":"支","持":"持","者":"者","贊":"赞","助":"助","商":"商","廣":"广","告":"告","宣":"宣","傳":"传","媒":"媒","體":"体","報":"报","紙":"纸","雜":"杂","誌":"志","電":"电","視":"视","台":"台","電":"电","台":"台","網":"网","站":"站","社":"社","交":"交","媒":"媒","體":"体","平":"平","台":"台","應":"应","用":"用","程":"程","序":"序","軟":"软","件":"件","硬":"硬","件":"件","設":"设","備":"备","裝":"装","置":"置","機":"机","器":"器","工":"工","具":"具","材":"材","料":"料","原":"原","料":"料","成":"成","品":"品","半":"半","成":"成","品":"品","零":"零","件":"件","配":"配","件":"件","附":"附","件":"件","備":"备","件":"件","耗":"耗","材":"材","包":"包","裝":"装","標":"标","籤":"签","說":"说","明":"明","書":"书","保":"保","修":"修","卡":"卡","發":"发","票":"票","收":"收","據":"据","證":"证","明":"明","文":"文","件":"件","檔":"档","案":"案","資":"资","料":"料","紀":"纪","錄":"录","日":"日","誌":"志","報":"报","表":"表","圖":"图","表":"表","清":"清","單":"单","名":"名","單":"单","目":"目","錄":"录","索":"索","引":"引","參":"参","考":"考","文":"文","獻":"献","書":"书","籍":"籍","刊":"刊","物":"物","論":"论","文":"文","研":"研","究":"究","報":"报","告":"告","調":"调","查":"查","統":"统","計":"计","數":"数","據":"据","分":"分","析":"析","預":"预","測":"测","模":"模","型":"型","算":"算","法":"法","程":"程","式":"式","代":"代","碼":"码","錯":"错","誤":"误","異":"异","常":"常","故":"故","障":"障","問":"问","題":"题","解":"解","決":"决","方":"方","案":"案","措":"措","施":"施","辦":"办","法":"法","途":"途","徑":"径","方":"方","式":"式","手":"手","段":"段","工":"工","具":"具","技":"技","術":"术","技":"技","巧":"巧","經":"经","驗":"验","教":"教","訓":"训","啟":"启","示":"示","靈":"灵","感":"感","創":"创","意":"意","想":"想","法":"法","概":"概","念":"念","理":"理","論":"论","觀":"观","點":"点","看":"看","法":"法","態":"态","度":"度","立":"立","場":"场","角":"角","度":"度","視":"视","野":"野","眼":"眼","光":"光","見":"见","識":"识","知":"知","識":"识","學":"学","問":"问","才":"才","能":"能","本":"本","領":"领","技":"技","能":"能","專":"专","長":"长","優":"优","勢":"势","劣":"劣","勢":"势","強":"强","項":"项","弱":"弱","點":"点","缺":"缺","點":"点","優":"优","點":"点","特":"特","點":"点","特":"特","色":"色","風":"风","格":"格","形":"形","象":"象","印":"印","象":"象","感":"感","覺":"觉","感":"感","受":"受","體":"体","驗":"验","經":"经","歷":"历","回":"回","憶":"忆","記":"记","憶":"忆","忘":"忘","記":"记","想":"想","起":"起","提":"提","醒":"醒","警":"警","告":"告","注":"注","意":"意","小":"小","心":"心","謹":"谨","慎":"慎","仔":"仔","細":"细","認":"认","真":"真","負":"负","責":"责","努":"努","力":"力","勤":"勤","奮":"奋","刻":"刻","苦":"苦","堅":"坚","持":"持","耐":"耐","心":"心","毅":"毅","力":"力","勇":"勇","氣":"气","信":"信","心":"心","決":"决","心":"心","意":"意","志":"志","精":"精","神":"神","心":"心","態":"态","情":"情","緒":"绪","心":"心","情":"情","快":"快","樂":"乐","開":"开","心":"心","高":"高","興":"兴","愉":"愉","快":"快","幸":"幸","福":"福","滿":"满","足":"足","安":"安","慰":"慰","放":"放","鬆":"松","平":"平","靜":"静","冷":"冷","靜":"静","沉":"沉","著":"着","穩":"稳","重":"重","成":"成","熟":"熟","懂":"懂","事":"事","體":"体","貼":"贴","關":"关","心":"心","愛":"爱","護":"护","保":"保","護":"护","照":"照","顧":"顾","陪":"陪","伴":"伴","支":"支","持":"持","鼓":"鼓","勵":"励","讚":"赞","美":"美","表":"表","揚":"扬","批":"批","評":"评","指":"指","責":"责","埋":"埋","怨":"怨","抱":"抱","怨":"怨","投":"投","訴":"诉","申":"申","訴":"诉","辯":"辩","護":"护","解":"解","釋":"释","說":"说","明":"明","澄":"澄","清":"清","證":"证","明":"明","確":"确","認":"认","核":"核","實":"实","查":"查","證":"证","調":"调","查":"查","研":"研","究":"究","探":"探","討":"讨","分":"分","析":"析","評":"评","估":"估","判":"判","斷":"断","推":"推","斷":"断","猜":"猜","測":"测","預":"预","料":"料","估":"估","計":"计","計":"计","算":"算","測":"测","量":"量","衡":"衡","量":"量","比":"比","較":"较","對":"对","比":"比","參":"参","照":"照","依":"依","據":"据","根":"根","據":"据","按":"按","照":"照","遵":"遵","守":"守","遵":"遵","循":"循","符":"符","合":"合","滿":"满","足":"足","達":"达","到":"到","實":"实","現":"现","完":"完","成":"成","做":"做","到":"到","達":"达","成":"成","取":"取","得":"得","獲":"获","得":"得","贏":"赢","得":"得","失":"失","去":"去","丟":"丢","失":"失","錯":"错","過":"过","錯":"错","失":"失","機":"机","會":"会","時":"时","機":"机","運":"运","氣":"气","命":"命","運":"运","緣":"缘","分":"分","福":"福","氣":"气","災":"灾","難":"难","禍":"祸","害":"害","危":"危","險":"险","安":"安","全":"全","平":"平","安":"安","健":"健","康":"康","長":"长","壽":"寿","福":"福","祿":"禄","喜":"喜","慶":"庆","節":"节","日":"日","假":"假","日":"日","週":"周","末":"末","星":"星","期":"期","月":"月","份":"份","年":"年","份":"份","季":"季","節":"节","春":"春","天":"天","夏":"夏","天":"天","秋":"秋","天":"天","冬":"冬","天":"天","天":"天","氣":"气","氣":"气","溫":"温","濕":"湿","度":"度","風":"风","速":"速","雨":"雨","量":"量","雪":"雪","霜":"霜","霧":"雾","雲":"云","彩":"彩","虹":"虹","雷":"雷","電":"电","閃":"闪","電":"电","暴":"暴","風":"风","颱":"台","風":"风","地":"地","震":"震","海":"海","嘯":"啸","洪":"洪","水":"水","乾":"干","旱":"旱","火":"火","災":"灾","意":"意","外":"外","事":"事","故":"故","傷":"伤","害":"害","損":"损","失":"失","賠":"赔","償":"偿","保":"保","險":"险","索":"索","賠":"赔","理":"理","賠":"赔","責":"责","任":"任","義":"义","務":"务","權":"权","利":"利","權":"权","益":"益","法":"法","律":"律","法":"法","規":"规","條":"条","例":"例","規":"规","定":"定","制":"制","度":"度","政":"政","策":"策","措":"措","施":"施","方":"方","針":"针","原":"原","則":"则","標":"标","準":"准","規":"规","範":"范","要":"要","求":"求","條":"条","件":"件","資":"资","格":"格","條":"条","件":"件","門":"门","檻":"槛","限":"限","制":"制","約":"约","束":"束","禁":"禁","止":"止","不":"不","准":"准","允":"许","許":"许","批":"批","准":"准","同":"同","意":"意","贊":"赞","成":"成","支":"支","持":"持","反":"反","對":"对","拒":"拒","絕":"绝","否":"否","決":"决","否":"否","認":"认","承":"承","認":"认","接":"接","受":"受","採":"采","納":"纳","採":"采","用":"用","選":"选","擇":"择","挑":"挑","選":"选","決":"决","定":"定","決":"决","策":"策","判":"判","斷":"断","決":"决","斷":"断","果":"果","斷":"断","猶":"犹","豫":"豫","遲":"迟","疑":"疑","懷":"怀","疑":"疑","疑":"疑","惑":"惑","困":"困","惑":"惑","迷":"迷","惑":"惑","不":"不","解":"解","納":"纳","悶":"闷","奇":"奇","怪":"怪","驚":"惊","訝":"讶","意":"意","外":"外","驚":"惊","喜":"喜","感":"感","動":"动","感":"感","激":"激","感":"感","謝":"谢","感":"感","恩":"恩","珍":"珍","惜":"惜","重":"重","視":"视","看":"看","重":"重","在":"在","乎":"乎","關":"关","心":"心","在":"在","意":"意","介":"介","意":"意","無":"无","所":"所","謂":"谓","不":"不","在":"在","乎":"乎","忽":"忽","視":"视","忽":"忽","略":"略","輕":"轻","視":"视","藐":"藐","視":"视","鄙":"鄙","視":"视","尊":"尊","重":"重","敬":"敬","重":"重","崇":"崇","拜":"拜","佩":"佩","服":"服","欣":"欣","賞":"赏","讚":"赞","賞":"赏","羨":"羡","慕":"慕","嫉":"嫉","妒":"妒","忌":"忌","妒":"妒","恨":"恨","怨":"怨","恨":"恨","憤":"愤","怒":"怒","生":"生","氣":"气","發":"发","火":"火","惱":"恼","火":"火","煩":"烦","惱":"恼","憂":"忧","慮":"虑","擔":"担","心":"心","焦":"焦","慮":"虑","緊":"紧","張":"张","壓":"压","力":"力","負":"负","擔":"担","重":"重","擔":"担","責":"责","任":"任","義":"义","務":"务","使":"使","命":"命","任":"任","務":"务","工":"工","作":"作","事":"事","業":"业","職":"职","業":"业","行":"行","業":"业","領":"领","域":"域","範":"范","圍":"围","方":"方","面":"面","層":"层","面":"面","角":"角","度":"度","程":"程","度":"度","水":"水","平":"平","層":"层","次":"次","等":"等","級":"级","級":"级","別":"别","類":"类","別":"别","種":"种","類":"类","型":"型","類":"类","型":"型","形":"形","式":"式","方":"方","式":"式","模":"模","式":"式","格":"格","式":"式","樣":"样","式":"式","風":"风","格":"格","特":"特","色":"色","特":"特","點":"点","性":"性","質":"质","屬":"属","性":"性","功":"功","能":"能","作":"作","用":"用","效":"效","果":"果","影":"影","響":"响","作":"作","用":"用","意":"意","義":"义","價":"价","值":"值","重":"重","要":"要","性":"性","必":"必","要":"要","性":"性","可":"可","能":"能","性":"性","可":"可","靠":"靠","性":"性","穩":"稳","定":"定","性":"性","安":"安","全":"全","性":"性","有":"有","效":"效","性":"性","準":"准","確":"确","性":"性","完":"完","整":"整","性":"性","一":"一","致":"致","性":"性","連":"连","續":"续","性":"性","持":"持","續":"续","性":"性","靈":"灵","活":"活","性":"性","適":"适","應":"应","性":"性","兼":"兼","容":"容","性":"性","擴":"扩","展":"展","性":"性","維":"维","護":"护","性":"性","可":"可","讀":"读","性":"性","易":"易","用":"用","性":"性","便":"便","利":"利","性":"性","實":"实","用":"用","性":"性","經":"经","濟":"济","性":"性","環":"环","保":"保","性":"性","創":"创","新":"新","性":"性","獨":"独","特":"特","性":"性","多":"多","樣":"样","性":"性","豐":"丰","富":"富","性":"性","複":"复","雜":"杂","性":"性","簡":"简","單":"单","性":"性","直":"直","觀":"观","性":"性","清":"清","晰":"晰","度":"度","透":"透","明":"明","度":"度","可":"可","見":"见","度":"度","知":"知","名":"名","度":"度","影":"影","響":"响","力":"力","競":"竞","爭":"争","力":"力","創":"创","造":"造","力":"力","生":"生","產":"产","力":"力","效":"效","率":"率","速":"速","度":"度","質":"质","量":"量","數":"数","量":"量","規":"规","模":"模","範":"范","圍":"围","廣":"广","度":"度","深":"深","度":"度","高":"高","度":"度","長":"长","度":"度","寬":"宽","度":"度","厚":"厚","度":"度","密":"密","度":"度","濃":"浓","度":"度","強":"强","度":"度","硬":"硬","度":"度","溫":"温","度":"度","濕":"湿","度":"度","亮":"亮","度":"度","清":"清","晰":"晰","度":"度","準":"准","確":"确","度":"度","精":"精","確":"确","度":"度","誤":"误","差":"差","偏":"偏","差":"差","距":"距","離":"离","間":"间","距":"距","差":"差","距":"距","差":"差","別":"别","區":"区","別":"别","不":"不","同":"同","相":"相","同":"同","相":"相","似":"似","類":"类","似":"似","相":"相","關":"关","相":"相","關":"关","係":"系","聯":"联","繫":"系","聯":"联","係":"系","關":"关","聯":"联","影":"影","響":"响","作":"作","用":"用","效":"效","應":"应","反":"反","應":"应","回":"回","應":"应","反":"反","饋":"馈","回":"回","覆":"覆","答":"答","覆":"覆","回":"回","答":"答","解":"解","答":"答","回":"回","應":"应","處":"处","理":"理","應":"应","對":"对","應":"应","付":"付","解":"解","決":"决","處":"处","置":"置","安":"安","排":"排","調":"调","整":"整","改":"改","變":"变","轉":"转","變":"变","變":"变","化":"化","演":"演","變":"变","發":"发","展":"展","進":"进","步":"步","提":"提","高":"高","提":"提","升":"升","增":"增","強":"强","加":"加","強":"强","強":"强","化":"化","鞏":"巩","固":"固","完":"完","善":"善","改":"改","善":"善","優":"优","化":"化","調":"调","整":"整","修":"修","正":"正","糾":"纠","正":"正","改":"改","正":"正","修":"修","復":"复","恢":"恢","復":"复","重":"重","建":"建","重":"重","組":"组","重":"重","新":"新","再":"再","次":"次","重":"重","複":"复","反":"反","複":"复","循":"循","環":"环","輪":"轮","流":"流","交":"交","替":"替","更":"更","換":"换","替":"替","換":"换","取":"取","代":"代","代":"代","替":"替","替":"替","代":"代","補":"补","充":"充","補":"补","足":"足","增":"增","加":"加","添":"添","加":"加","增":"增","添":"添","擴":"扩","大":"大","擴":"扩","展":"展","擴":"扩","充":"充","延":"延","伸":"伸","延":"延","長":"长","延":"延","續":"续","持":"持","續":"续","繼":"继","續":"续","繼":"继","承":"承","傳":"传","承":"承","傳":"传","遞":"递","傳":"传","播":"播","傳":"传","輸":"输","傳":"传","送":"送","發":"发","送":"送","發":"发","布":"布","發":"发","表":"表","公":"公","布":"布","公":"公","開":"开","宣":"宣","布":"布","宣":"宣","告":"告","通":"通","知":"知","通":"通","告":"告","告":"告","示":"示","提":"提","示":"示","警":"警","示":"示","警":"警","告":"告","預":"预","警":"警","提":"提","醒":"醒","提":"提","示":"示","建":"建","議":"议","意":"意","見":"见","看":"看","法":"法","觀":"观","點":"点","想":"想","法":"法","主":"主","意":"意","點":"点","子":"子","辦":"办","法":"法","方":"方","法":"法","方":"方","式":"式","手":"手","段":"段","途":"途","徑":"径","策":"策","略":"略","計":"计","劃":"划","方":"方","案":"案","措":"措","施":"施","行":"行","動":"动","舉":"举","措":"措","步":"步","驟":"骤","流":"流","程":"程","程":"程","序":"序","過":"过","程":"程","階":"阶","段":"段","環":"环","節":"节","部":"部","分":"分","組":"组","成":"成","構":"构","成":"成","組":"组","織":"织","結":"结","構":"构","框":"框","架":"架","體":"体","系":"系","系":"系","統":"统","機":"机","制":"制","制":"制","度":"度","規":"规","則":"则","規":"规","範":"范","標":"标","準":"准","準":"准","則":"则","原":"原","則":"则","方":"方","針":"针","政":"政","策":"策","路":"路","線":"线","方":"方","向":"向","目":"目","標":"标","目":"目","的":"的","宗":"宗","旨":"旨","任":"任","務":"务","使":"使","命":"命","責":"责","任":"任","義":"义","務":"务","職":"职","責":"责","職":"职","能":"能","功":"功","能":"能","作":"作","用":"用","效":"效","能":"能","效":"效","率":"率","效":"效","果":"果","成":"成","效":"效","成":"成","果":"果","成":"成","績":"绩","成":"成","就":"就","業":"业","績":"绩","表":"表","現":"现","發":"发","揮":"挥","表":"表","現":"现","行":"行","為":"为","舉":"举","動":"动","動":"动","作":"作","行":"行","動":"动","活":"活","動":"动","運":"运","動":"动","鍛":"锻","鍊":"炼","訓":"训","練":"练","練":"练","習":"习","學":"学","習":"习","學":"学","習":"习","研":"研","究":"究","探":"探","索":"索","探":"探","討":"讨","討":"讨","論":"论","交":"交","流":"流","溝":"沟","通":"通","協":"协","商":"商","談":"谈","判":"判","協":"协","議":"议","協":"协","定":"定","合":"合","約":"约","合":"合","同":"同","條":"条","約":"约","條":"条","款":"款","細":"细","則":"则","規":"规","定":"定","要":"要","求":"求","條":"条","件":"件","限":"限","制":"制","約":"约","束":"束","規":"规","範":"范","標":"标","準":"准","準":"准","則":"则","原":"原","則":"则","方":"方","針":"针","政":"政","策":"策","路":"路","線":"线","方":"方","向":"向","目":"目","標":"标","目":"目","的":"的","宗":"宗","旨":"旨","任":"任","務":"务","使":"使","命":"命","責":"责","任":"任","義":"义","務":"务","職":"职","責":"责","職":"职","能":"能","功":"功","能":"能","作":"作","用":"用","效":"效","能":"能","效":"效","率":"率","效":"效","果":"果","成":"成","效":"效","成":"成","果":"果","成":"成","績":"绩","成":"成","就":"就","業":"业","績":"绩","表":"表","現":"现","發":"发","揮":"挥","表":"表","現":"现","行":"行","為":"为","舉":"举","動":"动","動":"动","作":"作","行":"行","動":"动","活":"活","動":"动","運":"运","動":"动","鍛":"锻","鍊":"炼","訓":"训","練":"练","練":"练","習":"习","學":"学","習":"习"};
+const S2T={};for(const k in T2S){if(T2S[k]!==k&&!(T2S[k] in S2T))S2T[T2S[k]]=k}
+function conv(s,map){return [...s].map(c=>map[c]||c).join("")}
+const WRITTEN=[["聽日","明天"],["後日","後天"],["而家","現在"],["今日","今天"],["昨日","昨天"],["點解","為甚麼"],["乜嘢","甚麼"],["佢哋","他們"],["我哋","我們"],["你哋","你們"],["佢","他"],["嘅","的"],["喺","在"],["冇","沒有"],["咗","了"],["嚟","來"],["呢個","這個"],["嗰個","那個"],["咁樣","這樣"],["唔好","不要"],["唔係","不是"],["唔使","不用"],["唔","不"],["啲","些"],["俾","給"],["畀","給"],["同埋","和"],["跟住","然後"],["即刻","立刻"],["快啲","快些"],["慢慢","慢慢"],["好多","很多"],["少少","少許"]];
+function toWritten(s){for(const[a,b]of WRITTEN)s=s.split(a).join(b);return s}
+const STOP=new Set("我哋你佢嘅喺係唔有冇咗嚟去到同埋跟住即刻而家今日聽日明日呢個嗰個咁樣乜嘢點解可以需要應該已經仲係就係都係唔係冇有有嘅了的在是和与及或但而就都也还又再很更最非常比较已经正在将要会能可要想说讲知知道觉得认为希望可能应该必须一定或者如果因为所以但是然后之后之前现在今天明天昨天上午下午晚上早上中午夜晚时候时间问题事情东西地方方面情况方式方法".split(""));
+function sentences(t){return t.replace(/\r/g,"").split(/(?<=[。！？!?；;])\s*|\n+/).map(s=>s.trim()).filter(s=>s.length>1)}
+function keywords(t,n=10){const f={};const clean=t.replace(/[，。！？、；：「」『』（）()【】\s]/g,"");
+for(let i=0;i<clean.length-1;i++){const w=clean.slice(i,i+2);if(STOP.has(w[0])||STOP.has(w[1]))continue;if(/[0-9A-Za-z]/.test(w))continue;f[w]=(f[w]||0)+1}
+(t.match(/[A-Za-z][A-Za-z0-9_-]{2,}/g)||[]).forEach(w=>{w=w.toLowerCase();f[w]=(f[w]||0)+1});
+return Object.entries(f).filter(([,c])=>c>=2||clean.length<80).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([w,c])=>({w,c}))}
+function summarize(t,max=3){const ss=sentences(t);if(ss.length<=max)return ss;const kw=keywords(t,15).map(x=>x.w);
+const cue=/重要|決定|決議|同意|通過|要|記得|跟進|完成|目標|問題|注意|首先|最後|總結|重點/;
+return ss.map((s,i)=>({s,i,sc:kw.reduce((a,w)=>a+(s.includes(w)?2:0),0)+(cue.test(s)?3:0)+(i===0?2:0)+(i===ss.length-1?1:0)-Math.max(0,s.length-90)/60}))
+.sort((a,b)=>b.sc-a.sc).slice(0,max).sort((a,b)=>a.i-b.i).map(x=>x.s)}
+const DATE_RE=/(20\d{2}年\d{1,2}月\d{1,2}日|\d{1,2}月\d{1,2}日(?:號)?|星期[一二三四五六日天]|禮拜[一二三四五六日天]|聽日|明日|明天|後日|後天|今日|今天|今晚|下星期|下週|下個月|月底|月初|\d{1,2}[:：]\d{2}|\d{1,2}點(?:半|\d{1,2}分)?)/g;
+function datesIn(s){return [...new Set(s.match(DATE_RE)||[])]}
+function todos(t){const cue=/(要|記得|跟進|負責|完成|交|買|打電話|聯絡|安排|準備|檢查|確認|回覆|處理|提交|預約|通知|提醒|唔好唔記得|todo|action)/i;
+return sentences(t).filter(s=>cue.test(s)).map(s=>({text:s.replace(/^[-•\d.、\s]+/,""),dates:datesIn(s)}))}
+function meeting(t){const ss=sentences(t);let attend=[];
+for(const s of ss){const m=s.match(/出席[：:有]?\s*([^。；;]+)/)||s.match(/同(.{2,20}?)(?:開會|一齊開會|見面)/);if(m)attend.push(m[1].trim())}
+const decide=ss.filter(s=>/決定|決議|同意|通過|拍板|定咗|確定/.test(s));
+return{attend:[...new Set(attend)],decide,actions:todos(t)}}
+function applyVocab(t,v){(v||"").split(/\n/).forEach(l=>{const[a,b]=l.split("=");if(a&&b)t=t.split(a.trim()).join(b.trim())});return t}
+function organize(t,purpose,outLang,opts={}){let text=applyVocab(t,opts.vocab||"");if(opts.written)text=toWritten(text);
+const L=I[outLang==="simp"?"zh-Hans":outLang==="en"?"en":"zh-Hant"];const sum=summarize(text),td=todos(text),kw=keywords(text),mt=meeting(text);
+const todoLines=td.length?td.map(x=>"- [ ] "+x.text+(x.dates.length?"（"+L.h_date+"："+x.dates.join("、")+"）":"")).join("\n"):"- "+L.none;
+let body="";
+if(purpose==="summary")body="## "+L.h_summary+"\n"+sum.map(s=>"- "+s).join("\n");
+else if(purpose==="todo")body="## "+L.h_todo+"\n"+todoLines;
+else if(purpose==="keywords")body="## "+L.h_kw+"\n"+(kw.length?kw.map(x=>"- "+x.w+" ×"+x.c).join("\n"):L.none);
+else if(purpose==="meeting")body="## "+L.h_meeting+"\n\n### "+L.h_attend+"\n"+(mt.attend.length?mt.attend.map(a=>"- "+a).join("\n"):"- "+L.none)+"\n\n### "+L.h_decide+"\n"+(mt.decide.length?mt.decide.map(s=>"- "+s).join("\n"):"- "+L.none)+"\n\n### "+L.h_action+"\n"+todoLines+"\n\n### "+L.h_summary+"\n"+sum.map(s=>"- "+s).join("\n");
+else body="## "+L.h_summary+"\n"+sum.map(s=>"- "+s).join("\n")+"\n\n## "+L.h_todo+"\n"+todoLines+"\n\n## "+L.h_kw+"\n"+(kw.length?kw.map(x=>x.w+"×"+x.c).join("、"):L.none)+"\n\n## "+L.h_orig+"\n"+text;
+if(outLang==="simp")body=conv(body,T2S);if(outLang==="en")body=L.enNote+"\n\n"+body;
+return{body,sum,td,kw,mt}}
+function toCSV(res){const esc=s=>'"'+String(s).replace(/"/g,'""')+'"';let rows=[["type","text","dates"]];
+res.td.forEach(x=>rows.push(["todo",x.text,x.dates.join(" ")]));res.sum.forEach(s=>rows.push(["summary",s,""]));res.kw.forEach(x=>rows.push(["keyword",x.w,x.c]));
+return "\ufeff"+rows.map(r=>r.map(esc).join(",")).join("\r\n")}
+window.CVO={organize,summarize,todos,keywords,meeting,datesIn,conv,T2S,S2T,toWritten,toCSV,I};
+/* UI */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let lang=localStorage.getItem("cvo_lang")||"zh-Hant",mode=localStorage.getItem("cvo_mode")||"simple",purpose="full",out="trad",last=null,lastText="";
+const t=()=>I[lang];
+function status(m){const e=$("#status");e.textContent=m;e.style.display="block"}
+function applyLang(){document.documentElement.lang=lang;$$("[data-i]").forEach(e=>e.textContent=t()[e.dataset.i]||e.dataset.i);
+$$("[data-lang]").forEach(b=>b.classList.toggle("on",b.dataset.lang===lang));
+$("#modeBtn").textContent=(mode==="simple"?"🙂 ":"🛠 ")+t()[mode==="simple"?"modeSimple":"modeAdv"];
+$("#fontBtn").textContent="A "+t().font;$("#hcBtn").textContent="◐ "+t().hc;$("#rmBtn").textContent="✋ "+t().rm;
+$("#speakerName").placeholder=t().speakerPh;$("#histSearch").placeholder=t().histSearch;
+$$(".outBtn").forEach(b=>b.textContent=t()[b.dataset.out]);
+$("#purposeGrid").innerHTML=["summary","todo","meeting","keywords","full"].map(p=>`<button class="pick ${p===purpose?"on":""}" data-p="${p}" aria-pressed="${p===purpose}"><b>${t()["p_"+p]}</b><span>${t()["p_"+p+"_d"]}</span></button>`).join("");
+$$("#purposeGrid .pick").forEach(b=>b.onclick=()=>{purpose=b.dataset.p;applyLang()});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$("#asrNote").textContent=SR?t().asrYes:t().asrNo;
+renderTpl();renderKeys();renderHist();
+$$(".advOnly").forEach(e=>e.style.display=mode==="adv"?"":"none");
+if(mode!=="adv")$$("span.advOnly").forEach(e=>e.style.display="none");else $$("span.advOnly").forEach(e=>e.style.display="inline");
+localStorage.setItem("cvo_lang",lang);localStorage.setItem("cvo_mode",mode)}
+$$("[data-lang]").forEach(b=>b.onclick=()=>{lang=b.dataset.lang;applyLang()});
+$("#modeBtn").onclick=()=>{mode=mode==="simple"?"adv":"simple";applyLang()};
+let fs=localStorage.getItem("cvo_fs")||"";document.body.className=fs+(localStorage.getItem("cvo_hc")?" hc":"")+(localStorage.getItem("cvo_rm")?" rm":"");
+$("#fontBtn").onclick=()=>{fs=fs===""?"fs-l":fs==="fs-l"?"fs-s":"";localStorage.setItem("cvo_fs",fs);document.body.classList.remove("fs-s","fs-l");if(fs)document.body.classList.add(fs)};
+$("#hcBtn").onclick=e=>{document.body.classList.toggle("hc");localStorage.setItem("cvo_hc",document.body.classList.contains("hc")?"1":"");e.currentTarget.setAttribute("aria-pressed",document.body.classList.contains("hc"))};
+$("#rmBtn").onclick=e=>{document.body.classList.toggle("rm");localStorage.setItem("cvo_rm",document.body.classList.contains("rm")?"1":"");e.currentTarget.setAttribute("aria-pressed",document.body.classList.contains("rm"))};
+$$(".outBtn").forEach(b=>b.onclick=()=>{out=b.dataset.out;$$(".outBtn").forEach(x=>x.classList.toggle("on",x===b))});
+document.querySelector('[data-out="trad"]').classList.add("on");
+const SAMPLE="今日同阿明、阿珍開會，出席：阿明、阿珍、Kenny。我哋決定下星期推出新版廣東話整理工具，重點係本機私隱同長者大字模式。阿明要記得喺星期五之前完成測試報告，仲要跟進截圖檢查。阿珍負責聯絡教會朋友試用，聽日打電話確認時間。我要喺12月25日之前準備好示範文字，記得買茶點。大家同意先做免費試點，唔好急住公開。";
+$("#sampleBtn").onclick=()=>{$("#inputText").value=SAMPLE};
+$("#speakerBtn").onclick=()=>{const n=$("#speakerName").value.trim();if(n)$("#inputText").value+="\n"+n+"：";$("#inputText").focus()};
+let rec=null,chunks=[];
+$("#recBtn").onclick=async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];rec=new MediaRecorder(stream);
+rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>{stream.getTracks().forEach(x=>x.stop());const url=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType}));const p=$("#player");p.src=url;p.hidden=false;status(t().recDone)};
+rec.start();$("#recBtn").disabled=true;$("#stopBtn").disabled=false;status(t().recording)}catch(e){status(t().recFail)}};
+$("#stopBtn").onclick=()=>{if(rec&&rec.state!=="inactive")rec.stop();$("#recBtn").disabled=false;$("#stopBtn").disabled=true};
+$("#audioFile").onchange=e=>{const f=e.target.files[0];if(!f)return;const p=$("#player");p.src=URL.createObjectURL(f);p.hidden=false;status(t().audioReady)};
+let recog=null,listening=false;
+$("#asrBtn").onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){status(t().asrNo);return}
+if(listening){recog.stop();return}recog=new SR();recog.lang="zh-HK";recog.continuous=true;recog.interimResults=true;let base=$("#inputText").value;
+recog.onresult=e=>{let s="";for(const r of e.results)s+=r[0].transcript;$("#inputText").value=(base?base+"\n":"")+s};
+recog.onerror=e=>status(t().asrErr+e.error);recog.onend=()=>{listening=false;status(t().asrOff)};
+try{recog.start();listening=true;status(t().asrOn)}catch(e){status(t().asrErr+e.message)}};
+function doOrganize(){const txt=$("#inputText").value.trim();if(!txt){status(t().empty);return null}
+last=organize(txt,purpose,out,{written:$("#writtenChk").checked,vocab:$("#vocab").value});lastText=last.body;
+$("#result").textContent=lastText;status(t().done);saveHist(txt,lastText);return last}
+$("#organizeBtn").onclick=doOrganize;
+function saveHist(inp,outTxt){let h=JSON.parse(localStorage.getItem("cvo_hist")||"[]");h.unshift({ts:Date.now(),inp,out:outTxt});h=h.slice(0,50);localStorage.setItem("cvo_hist",JSON.stringify(h));renderHist()}
+function renderHist(){const el=$("#histList");if(!el)return;const q=($("#histSearch").value||"").toLowerCase();let h=JSON.parse(localStorage.getItem("cvo_hist")||"[]");
+h=h.filter(x=>!q||(x.inp+x.out).toLowerCase().includes(q));
+el.innerHTML=h.length?h.map((x,i)=>`<div class="hist"><div class="small">${new Date(x.ts).toLocaleString()}</div><div>${x.out.slice(0,160).replace(/</g,"&lt;")}…</div><button data-h="${i}">${t().load}</button></div>`).join(""):`<p class="small">${t().histEmpty}</p>`;
+el.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{const x=h[+b.dataset.h];$("#inputText").value=x.inp;$("#result").textContent=x.out;lastText=x.out})}
+$("#histSearch").oninput=renderHist;$("#histClear").onclick=()=>{localStorage.removeItem("cvo_hist");renderHist()};
+$("#batchBtn").onclick=()=>{const parts=$("#inputText").value.split(/\n\s*\n/).filter(x=>x.trim());if(!parts.length){status(t().empty);return}
+$("#batchOut").innerHTML=parts.map((p,i)=>{const r=organize(p,"full",out,{written:$("#writtenChk").checked,vocab:$("#vocab").value});return `<div class="hist"><b>#${i+1}</b><pre style="white-space:pre-wrap">${r.body.replace(/</g,"&lt;")}</pre></div>`}).join("")};
+const TEMPLATES=[["會議紀錄","出席：\n今日討論：\n決定：\n要跟進："],["教會團契","今日詩歌：\n經文：\n分享重點：\n代禱事項：要記得"],["家庭備忘","要買：\n記得：\n日期："],["課堂筆記","今日學到：\n重點：\n功課要喺星期五交。"],["訪談整理","受訪者：\n問題：\n回答重點：\n跟進："]];
+function renderTpl(){$("#tplGrid").innerHTML=TEMPLATES.map((x,i)=>`<button class="pick" data-tpl="${i}"><b>${x[0]}</b></button>`).join("");
+$$("#tplGrid [data-tpl]").forEach(b=>b.onclick=()=>{$("#inputText").value=TEMPLATES[+b.dataset.tpl][1]})}
+function getKeys(){return JSON.parse(localStorage.getItem("cvo_keys")||"[]")}
+function setKeys(k){localStorage.setItem("cvo_keys",JSON.stringify(k.slice(0,5)))}
+function renderKeys(){const ks=getKeys();$("#guideList").innerHTML=PROVIDERS.map(p=>`<li><b>${p.name}</b> — ${p.note} ${p.url?`<a href="${p.url}" target="_blank" rel="noopener">${p.url}</a>`:""}</li>`).join("");
+$("#keySlots").innerHTML=ks.map((k,i)=>`<div class="keyslot"><label>${t().provider} ${i+1}</label>
+<select data-k="${i}" data-f="provider">${PROVIDERS.map((p,j)=>`<option value="${j}" ${+k.provider===j?"selected":""}>${p.name}</option>`).join("")}</select>
+<input type="password" data-k="${i}" data-f="key" placeholder="${t().keyPh}" value="${(k.key||"").replace(/"/g,"&quot;")}" autocomplete="off">
+<input type="text" data-k="${i}" data-f="base" placeholder="${t().basePh}" value="${(k.base||"").replace(/"/g,"&quot;")}">
+<input type="text" data-k="${i}" data-f="model" placeholder="${t().modelPh}" value="${(k.model||"").replace(/"/g,"&quot;")}">
+<div class="row"><label><input type="radio" name="activeKey" data-active="${i}" ${k.active?"checked":""}> ${t().useThis}</label>
+<button data-test="${i}">${t().test}</button><button data-del="${i}">${t().del}</button></div></div>`).join("");
+$$("#keySlots [data-k]").forEach(el=>el.onchange=()=>{const ks=getKeys(),i=+el.dataset.k;ks[i][el.dataset.f]=el.value;
+if(el.dataset.f==="provider"){const p=PROVIDERS[+el.value];ks[i].base=p.base;ks[i].model=p.model}setKeys(ks);renderKeys()});
+$$("#keySlots [data-active]").forEach(el=>el.onchange=()=>{const ks=getKeys();ks.forEach((k,i)=>k.active=i===+el.dataset.active);setKeys(ks)});
+$$("#keySlots [data-del]").forEach(b=>b.onclick=()=>{const ks=getKeys();ks.splice(+b.dataset.del,1);setKeys(ks);renderKeys()});
+$$("#keySlots [data-test]").forEach(b=>b.onclick=()=>testKey(getKeys()[+b.dataset.test]))}
+$("#addKey").onclick=()=>{const ks=getKeys();if(ks.length>=5){status(t().maxKey);return}ks.push({provider:0,key:"",base:PROVIDERS[0].base,model:PROVIDERS[0].model,active:ks.length===0});setKeys(ks);renderKeys()};
+async function testKey(k){if(!k||(!k.key&&!/localhost|127\.0\.0\.1/.test(k.base||""))){status(t().noKey);return} if(!k.key)k={...k,key:"local"};if(k.key.startsWith("mock")){status(t().testMock);return}
+status(t().aiWait);try{const r=await fetch(k.base.replace(/\/$/,"")+"/models",{headers:{Authorization:"Bearer "+k.key}});status(r.ok?t().testOk:t().aiFail+"HTTP "+r.status)}catch(e){status(t().aiFail+e.message)}}
+$("#aiBtn").onclick=async()=>{const txt=$("#inputText").value.trim();if(!txt){status(t().empty);return}
+let k=getKeys().find(x=>x.active&&(x.key||/localhost/.test(x.base||"")))||getKeys().find(x=>x.key); if(k&&!k.key)k={...k,key:"local"};if(!k){status(t().noKey);return}
+if(k.key.startsWith("mock")){last=organize(txt,purpose,out,{});lastText="[mock AI]\n"+last.body;$("#result").textContent=lastText;status(t().testMock);return}
+status(t().aiWait);try{const langName=out==="en"?"English":out==="simp"?"简体中文":"繁體中文（香港）";
+const r=await fetch(k.base.replace(/\/$/,"")+"/chat/completions",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+k.key},
+body:JSON.stringify({model:k.model,messages:[{role:"system",content:"You organize Cantonese transcripts faithfully. Output in "+langName+". Keep summary, to-dos with dates, decisions. Do not invent."},{role:"user",content:txt}]})});
+if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();lastText=j.choices[0].message.content;$("#result").textContent=lastText;status(t().aiDone);saveHist(txt,lastText)}
+catch(e){status(t().aiFail+e.message)}};
+$("#speakBtn").onclick=()=>{if(!lastText){status(t().noResult);return}if(!window.speechSynthesis){status(t().speakNo);return}
+speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lastText.replace(/[#*\-\[\]]/g,""));u.lang=lang==="en"?"en-US":lang==="zh-Hans"?"zh-CN":"zh-HK";speechSynthesis.speak(u)};
+$("#copyBtn").onclick=async()=>{if(!lastText){status(t().noResult);return}await navigator.clipboard.writeText(lastText);status(t().copied)};
+$("#shareBtn").onclick=async()=>{if(!lastText){status(t().noResult);return}
+if(navigator.share){try{await navigator.share({title:t().title,text:lastText});status(t().shared)}catch(e){}}else{await navigator.clipboard.writeText(lastText);status(t().shareFallback)}};
+$$("[data-exp]").forEach(b=>b.onclick=()=>{if(!last){if(!doOrganize())return}const kind=b.dataset.exp;
+const content=kind==="csv"?toCSV(last):lastText;const blob=new Blob([content],{type:"text/plain;charset=utf-8"});
+const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="cantonese-voice-organizer."+kind;a.click();URL.revokeObjectURL(a.href)});
+$("#wipeBtn").onclick=()=>{Object.keys(localStorage).filter(k=>k.startsWith("cvo_")).forEach(k=>localStorage.removeItem(k));$("#inputText").value="";$("#result").textContent="";lastText="";last=null;applyLang();status(t().wiped)};
+applyLang();
+</script></body></html>
