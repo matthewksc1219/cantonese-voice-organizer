@@ -35,7 +35,14 @@ label{font-weight:600}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:cent
 audio{width:100%;margin:12px 0}.small{font-size:.9em;color:var(--mut)}
 .hist{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
 footer{text-align:center;color:var(--mut);padding:20px}
-@media(max-width:640px){.wrap{padding:16px 14px 60px}.card{padding:20px 16px}h1{font-size:1.6em}}
+html,body{overflow-x:clip;max-width:100%}
+img,video,audio,input,select,textarea,button{max-width:100%}
+a{overflow-wrap:anywhere;word-break:break-word}
+input[type=file]{min-width:0;flex:1 1 220px}
+.row>*{min-width:0}
+.grid>*{min-width:0}
+#result,.hist,.keyslot{overflow-wrap:anywhere}
+@media(max-width:640px){.wrap{padding:16px 14px 60px}.card{padding:20px 16px}h1{font-size:1.6em}.grid{grid-template-columns:1fr}.bigrow button{flex-basis:160px}}
 </style></head><body>
 <div class="wrap">
 <header><div aria-hidden="true" style="font-size:2.4em">🎙️</div>
