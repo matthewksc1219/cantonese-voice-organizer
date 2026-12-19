@@ -30,7 +30,28 @@ check("vocab replace",C.organize("阿明要交報告。","full","trad",{vocab:"�
 const ks=Object.keys(C.I["zh-Hant"]);
 for(const l of ["zh-Hant","zh-Hans","en"])check("i18n "+l,ks.every(k=>C.I[l][k]),Object.keys(C.I[l]).length+" strings");
 check("offline no external src/link",!/<script[^>]+src=|<link[^>]+href="http|<img[^>]+src="http/.test(html));
-check("fetch only user-key endpoints",(html.match(/fetch\(/g)||[]).length===2,"2 fetch: test+AI, user-triggered");
+// Update-check is the only automatic network call allowed, and only inside its
+// marked block: same-origin version.json first, then the raw-GitHub fallback
+// for this repo. Everything outside the block keeps the original guard:
+// exactly the 2 user-triggered user-key fetches, no XHR/beacon/WS/SSE, and no
+// external URL beyond the known AI endpoints / key-guide links.
+const ucBlocks=html.match(/<!-- update-check:start -->[\s\S]*?<!-- update-check:end -->/g)||[];
+const uc=ucBlocks[0]||"";
+const outside=uc?html.replace(uc,""):html;
+check("update-check block exactly one",ucBlocks.length===1,ucBlocks.length+" block(s)");
+check("fetch outside update-check only user-key endpoints",(outside.match(/fetch\(/g)||[]).length===2,"2 fetch: test+AI, user-triggered");
+check("no XHR/beacon/WS/SSE outside update-check",!/XMLHttpRequest|sendBeacon|WebSocket|EventSource/.test(outside));
+check("no version.json/raw-github outside update-check",!/version\.json|raw\.githubusercontent\.com/.test(outside));
+const allowedUrls=["http://localhost:11434/v1","http://localhost:1234/v1","https://api.deepseek.com/v1","https://api.groq.com/openai/v1","https://api.openai.com/v1","https://console.groq.com/keys","https://lmstudio.ai/","https://ollama.com/download","https://openrouter.ai/api/v1","https://openrouter.ai/keys","https://platform.deepseek.com/api_keys","https://platform.openai.com/api-keys"];
+const outsideUrls=[...new Set(outside.match(/https?:\/\/[^"' )]+/g)||[])].sort();
+check("external URLs outside update-check allowlist only",JSON.stringify(outsideUrls)===JSON.stringify([...allowedUrls].sort()),outsideUrls.join(","));
+check("update-check single fetch, no XHR/beacon/WS/SSE",(uc.match(/fetch\(/g)||[]).length===1&&!/XMLHttpRequest|sendBeacon|WebSocket|EventSource/.test(uc));
+check("update-check same-origin version.json first",uc.includes('urls.push("version.json")')&&uc.indexOf('urls.push("version.json")')<uc.indexOf("raw.githubusercontent.com"));
+check("update-check remote fallback is this repo raw version.json",uc.includes('REPO="matthewksc1219/cantonese-voice-organizer"')&&uc.includes('"https://raw.githubusercontent.com/"+REPO+"/main/version.json"'));
+check("update-check no other external URL",(uc.match(/https?:\/\/[^"' )]+/g)||[]).join(",")==="https://raw.githubusercontent.com/");
+check("update-check fetch sends no data/credentials",uc.includes('fetch(urls[i],{cache:"no-store",credentials:"omit"})')&&!/method:|body:|Authorization/.test(uc));
+const versionJson=JSON.parse(fs.readFileSync(new URL("../version.json",import.meta.url),"utf8"));
+check("version.json matches update-check CUR",uc.includes('CUR="'+versionJson.version+'"'),versionJson.version);
 check("free key first",html.indexOf("Groq（★免費優先")<html.indexOf("DeepSeek（付費"));
 check("max5 keys guard",html.includes("ks.length>=5"));
 check("export excludes keys",!html.split("data-exp")[1].includes("cvo_keys"));
