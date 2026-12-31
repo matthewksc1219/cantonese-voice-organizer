@@ -1,10 +1,10 @@
 {
-  "version": "1.0.0",
-  "released": "2026-12-19",
+  "version": "1.1.0",
+  "released": "2026-12-31",
   "url": "https://github.com/matthewksc1219/cantonese-voice-organizer",
   "notes": {
-    "zh-Hant": "加入新版本提示：發現更新會溫和提醒，可稍後或跳過。",
-    "zh-Hans": "加入新版本提示：发现更新会温和提醒，可稍后或跳过。",
-    "en": "Adds gentle update notifications with remind-later and skip options."
+    "zh-Hant": "加入加密備份／還原（歷史、詞彙、設定；AI Key 永不入備份）同 CSV 公式防護。",
+    "zh-Hans": "加入加密备份／还原（历史、词汇、设定；AI Key 永不入备份）和 CSV 公式防护。",
+    "en": "Adds encrypted backup/restore (history, vocabulary, settings; AI keys never included) and CSV formula-injection guard."
   }
 }

@@ -59,4 +59,25 @@ check("responsive css",html.includes("max-width:980px")&&html.includes("@media(m
 check("a11y aria",html.includes("aria-live")&&html.includes("aria-pressed")&&html.includes(":focus-visible"));
 check("speech zh-HK",html.includes('recog.lang="zh-HK"')&&html.includes("webkitSpeechRecognition"));
 check("mediaRecorder honest fail",html.includes("MediaRecorder")&&html.includes("recFail"));
+
+// v1.1.0 encrypted backup + CSV guard
+const payload={app:"cantonese-voice-organizer",kind:"backup",v:1,hist:[{ts:1,inp:"阿珍覆診提醒",out:"摘要"}],vocab:"阿明=陳小明",apiKey:"SECRETKEY123",settings:{lang:"zh-Hant"}};
+const env=await C.encryptBackup(payload,"correct-horse-8");
+check("backup envelope params",env.kind==="encrypted-backup"&&env.iterations===600000&&env.kdf==="PBKDF2-SHA256");
+check("ciphertext hides content+key",!JSON.stringify(env).includes("阿珍")&&!JSON.stringify(env).includes("SECRETKEY123"));
+const back=await C.decryptBackup(env,"correct-horse-8");
+check("backup roundtrip strips keys",back.hist[0].inp.includes("阿珍")&&!("apiKey" in back));
+let wrong=false;try{await C.decryptBackup(env,"wrong-password")}catch(e){wrong=true}
+check("wrong password rejected",wrong);
+let short=false;try{await C.encryptBackup(payload,"short")}catch(e){short=true}
+check("short password rejected",short);
+let weak=false;try{await C.decryptBackup({...env,iterations:1000},"correct-horse-8")}catch(e){weak=true}
+check("weak iterations rejected",weak);
+let weakSalt=false;try{await C.decryptBackup({...env,salt:btoa("12345678")},"correct-horse-8")}catch(e){weakSalt=true}
+check("short salt rejected",weakSalt);
+const env2=await C.encryptBackup(payload,"correct-horse-8");
+check("random salt/iv",env.salt!==env2.salt&&env.iv!==env2.iv);
+check("csv formula guard",C.csvGuard("=SUM(A1:A2)").startsWith("'=")&&C.csvGuard("@cmd").startsWith("'@")&&C.csvGuard("正常文字")==="正常文字");
+check("csv export guarded",C.toCSV({td:[{text:"=2+2",dates:[]}],sum:[],kw:[]}).includes("'=2+2"));
+check("backup UI present",html.includes("backupExportBtn")&&html.includes("backupFile"));
 console.log(`\n${pass}/${pass+fail} passed`);process.exit(fail?1:0);

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
 <title>粵語聲記 Cantonese Voice Organizer</title>
 <meta name="description" content="本機優先：錄音、廣東話聽寫、摘要、待辦、會議紀錄。Local-first Cantonese voice organizer.">
 <style>
@@ -43,7 +43,26 @@ input[type=file]{min-width:0;flex:1 1 220px}
 .grid>*{min-width:0}
 #result,.hist,.keyslot{overflow-wrap:anywhere}
 @media(max-width:640px){.wrap{padding:16px 14px 60px}.card{padding:20px 16px}h1{font-size:1.6em}.grid{grid-template-columns:1fr}.bigrow button{flex-basis:160px}}
-</style></head><body>
+</style><style id="overflow-guard">
+/* 移動端溢出防護（2026-12-19 統一標準）：唔畀任何元素撐闊頁面 */
+html,body{overflow-x:clip;max-width:100%}
+*,*::before,*::after{box-sizing:border-box}
+img,video,canvas,svg,iframe{max-width:100%}
+img,video{height:auto}
+pre{max-width:100%;overflow-x:auto}
+table{max-width:100%}
+input,select,textarea{max-width:100%}
+input[type="file"]{width:100%}
+label{max-width:100%}
+.modalbox,.dialog,[role="dialog"]{max-width:calc(100vw - 24px)}
+.bottom-nav,.bottomnav,.tabbar{padding-bottom:env(safe-area-inset-bottom)}
+@media (max-width:768px){
+  input,select,textarea{font-size:max(16px,1em) !important} /* 防 iOS 聚焦自動放大 */
+  header,.topbar,.headtools{flex-wrap:wrap}
+  .table-wrap,.table-responsive{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+}
+</style>
+</head><body>
 <div class="wrap">
 <header><div aria-hidden="true" style="font-size:2.4em">🎙️</div>
 <h1 data-i="title"></h1><p class="sub" data-i="subtitle"></p>
@@ -109,8 +128,13 @@ input[type=file]{min-width:0;flex:1 1 220px}
 </section>
 
 <section class="card"><h2 class="step" data-i="privacy"></h2><p class="hint" data-i="privacyH"></p>
-<button id="wipeBtn">🧹 <span data-i="wipe"></span></button></section>
-<footer><span data-i="footer"></span> · v1.0.0</footer>
+<button id="wipeBtn">🧹 <span data-i="wipe"></span></button>
+<h3 data-i="backup"></h3><p class="hint" data-i="backupH"></p>
+<div class="row"><label for="backupPw" data-i="backupPw"></label>
+<input type="password" id="backupPw" autocomplete="new-password" minlength="8"></div>
+<div class="row"><button id="backupExportBtn" data-i="backupExport"></button>
+<label for="backupFile" data-i="backupImport"></label><input type="file" id="backupFile" accept=".json,application/json"></div></section>
+<footer><span data-i="footer"></span> · v1.1.0</footer>
 </div>
 <script>
 "use strict";
@@ -123,7 +147,7 @@ keys:"AI Agent Key（可選，最多 5 個）",keysH:"無 Key 都用到全部本
 privacy:"私隱",privacyH:"錄音、文字、歷史只存呢部裝置，唔上傳去我哋伺服器（根本無伺服器）。只有你主動撳 AI 增強／測試連線，先會連去你自己揀嘅供應商。瀏覽器聽寫可能用瀏覽器供應商服務，請留意。",wipe:"一鍵清除全部本機資料",footer:"本機優先 · 離線可用（聽寫同 AI 除外）",
 p_summary:"摘要",p_summary_d:"抽取關鍵句",p_todo:"待辦清單",p_todo_d:"要做嘅事＋日期",p_meeting:"會議紀錄",p_meeting_d:"出席／決議／行動",p_keywords:"關鍵詞",p_keywords_d:"最常出現嘅詞",p_full:"完整整理",p_full_d:"摘要＋待辦＋關鍵詞＋原文",
 recording:"錄音中…撳停止完成。",recDone:"錄音完成，可以播放；轉文字請用聽寫、貼文字或自帶 Key。",recFail:"錄音失敗：瀏覽器唔畀用麥克風或唔支援。你可以貼文字，或者檢查瀏覽器權限再試。",asrOn:"聽寫中…請講廣東話。",asrOff:"聽寫已停止。",asrNo:"呢個瀏覽器唔支援語音辨識（例如部分 iPad Safari）。誠實降級：請貼上文字，或者用自帶 AI Key 嘅服務轉寫後貼返嚟。",asrYes:"呢個瀏覽器支援廣東話聽寫（zh-HK）；準確度視乎環境同瀏覽器服務，重要內容請核對。",asrErr:"聽寫出錯：",empty:"請先錄音聽寫或者貼上文字。",done:"整理完成（本機運算，無上傳）。",copied:"已複製。",noResult:"未有結果，請先整理。",noKey:"未設定 AI Key：本機功能照用；想 AI 增強請喺下面加 Key。",aiWait:"連去你嘅供應商中…",aiFail:"AI 連線失敗：",aiDone:"AI 增強完成（由你嘅供應商回覆）。",testOk:"連線成功。",testMock:"模擬測試成功（mock Key，唔會真連線）。",wiped:"已清除全部本機資料（包括 Key 同歷史）。",shared:"已開啟分享。",shareFallback:"呢個瀏覽器唔支援分享，已改為複製。",speakNo:"呢個瀏覽器唔支援朗讀。",histEmpty:"未有歷史紀錄。",load:"載入",maxKey:"最多 5 個 Key。",audioReady:"音檔已載入，可以播放；轉文字請用聽寫／貼文字／自帶 Key，唔會自動上傳。",
-h_summary:"摘要",h_todo:"待辦事項",h_meeting:"會議紀錄",h_attend:"出席",h_decide:"決議",h_action:"行動事項",h_kw:"關鍵詞",h_orig:"原文",h_date:"日期",none:"（未偵測到，請自行補充）",enNote:"Note: body text is kept in the original language — this tool does not pretend to translate without your AI key."},
+backup:"加密備份／還原",backupH:"將歷史、自訂詞彙同設定加密成一個檔案，換裝置時還原。備份密碼最少 8 個字元，唔會儲存，唔見咗就還原唔到。AI Key 永遠唔入備份。",backupPw:"備份密碼（最少 8 個字元）",backupExport:"⬇ 匯出加密備份",backupImport:"匯入備份檔（加密或舊明文）",backupDone:"加密備份已匯出。",backupShort:"備份密碼太短：最少 8 個字元。",backupBad:"匯入失敗：密碼唔啱或檔案唔正確，現有資料冇改動。",backupOk:"備份已還原（AI Key 冇被改動）。",backupNoCrypto:"呢個瀏覽器唔支援本機加密（要 https 或本機檔案），未匯出。",h_summary:"摘要",h_todo:"待辦事項",h_meeting:"會議紀錄",h_attend:"出席",h_decide:"決議",h_action:"行動事項",h_kw:"關鍵詞",h_orig:"原文",h_date:"日期",none:"（未偵測到，請自行補充）",enNote:"Note: body text is kept in the original language — this tool does not pretend to translate without your AI key."},
 "zh-Hans":{title:"粤语声记",subtitle:"录音或贴文字，一键整理成摘要、待办和会议纪录。本机优先，不上传。",modeSimple:"一般模式",modeAdv:"进阶模式",font:"字体大小",hc:"高对比",rm:"减少动画",
 step1:"第 1 步：录音或贴文字",step1h:"可以录音、用浏览器广东话听写、上传音档播放，或直接贴上文字。",record:"开始录音",stop:"停止",asr:"广东话听写（浏览器）",upload:"上传音档播放：",paste:"文字内容：",sample:"填入范例",addSpeaker:"加入说话人标记",speakerPh:"说话人名称，例如：阿明",
 step2:"第 2 步：选用途，一键整理",step2h:"本机整理不使用网络；摘要是抽取原文关键句，不会编造。",outLang:"输出：",trad:"繁體",simp:"简体",en:"English",written:"口语转书面语（常用词）",convNote:"繁简转换用常用字对照表，专有名词请自行核对；英文版只转标题和结构，正文保留原文，不假装翻译（有 AI Key 才可真翻译）。",organize:"一键整理",aiEnhance:"用我的 AI Key 增强／翻译",
@@ -132,7 +156,7 @@ keys:"AI Agent Key（可选，最多 5 个）",keysH:"无 Key 都能用全部本
 privacy:"隐私",privacyH:"录音、文字、历史只存这部装置，不上传到我们的服务器（根本没有服务器）。只有你主动点 AI 增强／测试连线，才会连到你自己选的供应商。浏览器听写可能用浏览器供应商服务，请留意。",wipe:"一键清除全部本机资料",footer:"本机优先 · 离线可用（听写和 AI 除外）",
 p_summary:"摘要",p_summary_d:"抽取关键句",p_todo:"待办清单",p_todo_d:"要做的事＋日期",p_meeting:"会议纪录",p_meeting_d:"出席／决议／行动",p_keywords:"关键词",p_keywords_d:"最常出现的词",p_full:"完整整理",p_full_d:"摘要＋待办＋关键词＋原文",
 recording:"录音中…点停止完成。",recDone:"录音完成，可以播放；转文字请用听写、贴文字或自带 Key。",recFail:"录音失败：浏览器不允许用麦克风或不支持。你可以贴文字，或检查浏览器权限再试。",asrOn:"听写中…请讲广东话。",asrOff:"听写已停止。",asrNo:"这个浏览器不支持语音辨识（例如部分 iPad Safari）。诚实降级：请贴上文字，或用自带 AI Key 的服务转写后贴回来。",asrYes:"这个浏览器支持广东话听写（zh-HK）；准确度视乎环境和浏览器服务，重要内容请核对。",asrErr:"听写出错：",empty:"请先录音听写或贴上文字。",done:"整理完成（本机运算，无上传）。",copied:"已复制。",noResult:"未有结果，请先整理。",noKey:"未设定 AI Key：本机功能照用；想 AI 增强请在下面加 Key。",aiWait:"连到你的供应商中…",aiFail:"AI 连线失败：",aiDone:"AI 增强完成（由你的供应商回复）。",testOk:"连线成功。",testMock:"模拟测试成功（mock Key，不会真连线）。",wiped:"已清除全部本机资料（包括 Key 和历史）。",shared:"已开启分享。",shareFallback:"这个浏览器不支持分享，已改为复制。",speakNo:"这个浏览器不支持朗读。",histEmpty:"未有历史纪录。",load:"载入",maxKey:"最多 5 个 Key。",audioReady:"音档已载入，可以播放；转文字请用听写／贴文字／自带 Key，不会自动上传。",
-h_summary:"摘要",h_todo:"待办事项",h_meeting:"会议纪录",h_attend:"出席",h_decide:"决议",h_action:"行动事项",h_kw:"关键词",h_orig:"原文",h_date:"日期",none:"（未侦测到，请自行补充）",enNote:"Note: body text is kept in the original language — this tool does not pretend to translate without your AI key."},
+backup:"加密备份／还原",backupH:"将历史、自定义词汇和设定加密成一个档案，换装置时还原。备份密码最少 8 个字元，不会储存，遗失就无法还原。AI Key 永不入备份。",backupPw:"备份密码（最少 8 个字元）",backupExport:"⬇ 导出加密备份",backupImport:"汇入备份档（加密或旧明文）",backupDone:"加密备份已导出。",backupShort:"备份密码太短：最少 8 个字元。",backupBad:"汇入失败：密码不对或档案不正确，现有资料没有改动。",backupOk:"备份已还原（AI Key 没有被改动）。",backupNoCrypto:"这个浏览器不支援本机加密（要 https 或本机档案），未导出。",h_summary:"摘要",h_todo:"待办事项",h_meeting:"会议纪录",h_attend:"出席",h_decide:"决议",h_action:"行动事项",h_kw:"关键词",h_orig:"原文",h_date:"日期",none:"（未侦测到，请自行补充）",enNote:"Note: body text is kept in the original language — this tool does not pretend to translate without your AI key."},
 "en":{title:"Cantonese Voice Organizer",subtitle:"Record or paste text, then organize into a summary, to-dos and meeting minutes. Local-first, no upload.",modeSimple:"Simple mode",modeAdv:"Advanced mode",font:"Font size",hc:"High contrast",rm:"Reduce motion",
 step1:"Step 1: Record or paste text",step1h:"Record audio, use browser Cantonese dictation, upload audio to play, or paste text directly.",record:"Start recording",stop:"Stop",asr:"Cantonese dictation (browser)",upload:"Upload audio to play:",paste:"Text:",sample:"Insert sample",addSpeaker:"Add speaker label",speakerPh:"Speaker name, e.g. Ming",
 step2:"Step 2: Pick a purpose, organize",step2h:"Local organizing uses no network; the summary extracts key sentences from your text — nothing invented.",outLang:"Output:",trad:"繁體",simp:"简体",en:"English",written:"Colloquial → written (common words)",convNote:"Trad/Simp conversion uses a common-character table — check proper nouns. English output converts headings/structure only and keeps the body original; it does not pretend to translate (real translation needs your AI key).",organize:"Organize now",aiEnhance:"Enhance / translate with my AI key",
@@ -141,7 +165,7 @@ keys:"AI Agent Keys (optional, max 5)",keysH:"All local features work without a 
 privacy:"Privacy",privacyH:"Audio, text and history stay on this device; nothing is uploaded to us (there is no server). Only when you tap AI enhance / test does it connect to your own chosen provider. Browser dictation may use your browser vendor's service.",wipe:"Clear all local data",footer:"Local-first · Works offline (except dictation & AI)",
 p_summary:"Summary",p_summary_d:"Key sentences",p_todo:"To-do list",p_todo_d:"Tasks + dates",p_meeting:"Meeting minutes",p_meeting_d:"Attendees / decisions / actions",p_keywords:"Keywords",p_keywords_d:"Most frequent terms",p_full:"Full organize",p_full_d:"Summary + to-dos + keywords + original",
 recording:"Recording… tap Stop to finish.",recDone:"Recording done — you can play it back. For text, use dictation, paste text, or your own key.",recFail:"Recording failed: microphone blocked or unsupported. Paste text instead, or check browser permissions.",asrOn:"Dictating… please speak Cantonese.",asrOff:"Dictation stopped.",asrNo:"This browser does not support speech recognition (e.g. some iPad Safari). Honest fallback: paste text, or transcribe with your own AI-key service and paste it back.",asrYes:"This browser supports Cantonese dictation (zh-HK); accuracy depends on environment and browser service — check important content.",asrErr:"Dictation error: ",empty:"Please dictate or paste text first.",done:"Done (computed locally, no upload).",copied:"Copied.",noResult:"No result yet — organize first.",noKey:"No AI key set: local features still work. Add a key below for AI enhancement.",aiWait:"Connecting to your provider…",aiFail:"AI connection failed: ",aiDone:"AI enhancement done (from your provider).",testOk:"Connection OK.",testMock:"Mock test OK (mock key, no real connection).",wiped:"All local data cleared (including keys and history).",shared:"Share opened.",shareFallback:"Sharing unsupported here — copied instead.",speakNo:"Speech synthesis unsupported in this browser.",histEmpty:"No history yet.",load:"Load",maxKey:"Maximum 5 keys.",audioReady:"Audio loaded for playback. For text use dictation / paste / your own key — nothing uploads automatically.",
-h_summary:"Summary",h_todo:"To-dos",h_meeting:"Meeting Minutes",h_attend:"Attendees",h_decide:"Decisions",h_action:"Action items",h_kw:"Keywords",h_orig:"Original text",h_date:"Date",none:"(none detected — please add)",enNote:"Note: body text is kept in the original language — this tool does not pretend to translate without your AI key."}};
+backup:"Encrypted backup / restore",backupH:"Encrypt history, custom vocabulary and settings into one file for moving devices. Backup password: at least 8 characters, never stored — lose it and the backup cannot be restored. AI keys are never included.",backupPw:"Backup password (min. 8 characters)",backupExport:"⬇ Export encrypted backup",backupImport:"Import backup file (encrypted or legacy plain)",backupDone:"Encrypted backup exported.",backupShort:"Backup password too short: at least 8 characters.",backupBad:"Import failed: wrong password or invalid file. Existing data unchanged.",backupOk:"Backup restored (AI keys untouched).",backupNoCrypto:"This browser does not support local encryption (needs https or a local file). Nothing exported.",h_summary:"Summary",h_todo:"To-dos",h_meeting:"Meeting Minutes",h_attend:"Attendees",h_decide:"Decisions",h_action:"Action items",h_kw:"Keywords",h_orig:"Original text",h_date:"Date",none:"(none detected — please add)",enNote:"Note: body text is kept in the original language — this tool does not pretend to translate without your AI key."}};
 const PROVIDERS=[
 {name:"Ollama（★本地私隱：完全本機唔上傳）",base:"http://localhost:11434/v1",model:"qwen2.5:7b",url:"https://ollama.com/download",note:"本地運行：安裝 Ollama→ollama pull qwen2.5:7b（約4.7GB，要8GB+ RAM）→Key 填 ollama 即可。私隱敏感內容優先用本地。注意瀏覽器可能攔截 localhost/CORS，要喺 Ollama 設定 OLLAMA_ORIGINS=*。"},
 {name:"LM Studio（★本地私隱：完全本機唔上傳）",base:"http://localhost:1234/v1",model:"qwen2.5-7b-instruct",url:"https://lmstudio.ai/",note:"本地運行：安裝 LM Studio→下載模型（7B 約4-5GB，要8GB+ RAM）→開 Local Server→Key 填 lm-studio。"},
@@ -185,10 +209,32 @@ else if(purpose==="meeting")body="## "+L.h_meeting+"\n\n### "+L.h_attend+"\n"+(m
 else body="## "+L.h_summary+"\n"+sum.map(s=>"- "+s).join("\n")+"\n\n## "+L.h_todo+"\n"+todoLines+"\n\n## "+L.h_kw+"\n"+(kw.length?kw.map(x=>x.w+"×"+x.c).join("、"):L.none)+"\n\n## "+L.h_orig+"\n"+text;
 if(outLang==="simp")body=conv(body,T2S);if(outLang==="en")body=L.enNote+"\n\n"+body;
 return{body,sum,td,kw,mt}}
-function toCSV(res){const esc=s=>'"'+String(s).replace(/"/g,'""')+'"';let rows=[["type","text","dates"]];
+function csvGuard(s){s=String(s);return /^[=+\-@\t\r]/.test(s)?"'"+s:s}
+function toCSV(res){const esc=s=>'"'+csvGuard(s).replace(/"/g,'""')+'"';let rows=[["type","text","dates"]];
 res.td.forEach(x=>rows.push(["todo",x.text,x.dates.join(" ")]));res.sum.forEach(s=>rows.push(["summary",s,""]));res.kw.forEach(x=>rows.push(["keyword",x.w,x.c]));
 return "\ufeff"+rows.map(r=>r.map(esc).join(",")).join("\r\n")}
-window.CVO={organize,summarize,todos,keywords,meeting,datesIn,conv,T2S,S2T,toWritten,toCSV,I};
+
+/* Encrypted backup: AES-GCM-256 + PBKDF2-SHA256 600k. Password never stored.
+   Payload must never contain AI keys; stripSecrets enforces on export+import. */
+const BK_ITER=600000;
+function stripSecrets(o){if(Array.isArray(o))return o.map(stripSecrets);if(o&&typeof o==="object"){const r={};for(const[k,v]of Object.entries(o)){if(/key|token|secret|password|pin/i.test(k))continue;r[k]=stripSecrets(v)}return r}return o}
+const b64e=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function bkKey(pw,salt,iter){const km=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveKey"]);
+return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:iter,hash:"SHA-256"},km,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+async function encryptBackup(payload,pw){if(!pw||pw.length<8)throw new Error("short-password");
+const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+const key=await bkKey(pw,salt,BK_ITER);
+const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(stripSecrets(payload))));
+return{app:"cantonese-voice-organizer",kind:"encrypted-backup",v:1,kdf:"PBKDF2-SHA256",iterations:BK_ITER,salt:b64e(salt),iv:b64e(iv),ciphertext:b64e(ct)}}
+async function decryptBackup(env,pw){if(!env||env.kind!=="encrypted-backup")throw new Error("not-encrypted");
+const iter=env.iterations;if(!Number.isInteger(iter)||iter<100000||iter>2000000)throw new Error("weak-params");
+const salt=b64d(env.salt||""),iv=b64d(env.iv||"");
+if(salt.length<16||iv.length!==12)throw new Error("weak-params");
+const key=await bkKey(pw||"",salt,iter);
+const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv},key,b64d(env.ciphertext||""));
+return stripSecrets(JSON.parse(new TextDecoder().decode(pt)))}
+window.CVO={encryptBackup,decryptBackup,stripSecrets,csvGuard,BK_ITER,organize,summarize,todos,keywords,meeting,datesIn,conv,T2S,S2T,toWritten,toCSV,I};
 /* UI */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let lang=localStorage.getItem("cvo_lang")||"zh-Hant",mode=localStorage.getItem("cvo_mode")||"simple",purpose="full",out="trad",last=null,lastText="";
@@ -281,12 +327,35 @@ $$("[data-exp]").forEach(b=>b.onclick=()=>{if(!last){if(!doOrganize())return}con
 const content=kind==="csv"?toCSV(last):lastText;const blob=new Blob([content],{type:"text/plain;charset=utf-8"});
 const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="cantonese-voice-organizer."+kind;a.click();URL.revokeObjectURL(a.href)});
 $("#wipeBtn").onclick=()=>{Object.keys(localStorage).filter(k=>k.startsWith("cvo_")).forEach(k=>localStorage.removeItem(k));$("#inputText").value="";$("#result").textContent="";lastText="";last=null;applyLang();status(t().wiped)};
+
+$("#vocab").value=localStorage.getItem("cvo_vocab")||"";
+$("#vocab").oninput=e=>localStorage.setItem("cvo_vocab",e.target.value);
+function backupPayload(){return{app:"cantonese-voice-organizer",kind:"backup",v:1,exportedAt:new Date().toISOString(),
+hist:JSON.parse(localStorage.getItem("cvo_hist")||"[]"),vocab:$("#vocab").value,
+settings:{lang,mode,fs:localStorage.getItem("cvo_fs")||"",hc:localStorage.getItem("cvo_hc")||"",rm:localStorage.getItem("cvo_rm")||""}}}
+$("#backupExportBtn").onclick=async()=>{const pw=$("#backupPw").value;
+if(pw.length<8){status(t().backupShort);return}
+if(!window.crypto||!crypto.subtle){status(t().backupNoCrypto);return}
+try{const env=await encryptBackup(backupPayload(),pw);
+const blob=new Blob([JSON.stringify(env,null,2)],{type:"application/json"});
+const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="cantonese-voice-organizer-backup.json";a.click();URL.revokeObjectURL(a.href);
+$("#backupPw").value="";status(t().backupDone)}catch(e){status(t().backupBad)}};
+$("#backupFile").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+try{const obj=JSON.parse(await f.text());
+const data=obj&&obj.kind==="encrypted-backup"?await decryptBackup(obj,$("#backupPw").value):stripSecrets(obj);
+if(!data||data.app!=="cantonese-voice-organizer"||!Array.isArray(data.hist))throw new Error("bad-file");
+localStorage.setItem("cvo_hist",JSON.stringify(data.hist.slice(0,50)));
+if(typeof data.vocab==="string"){localStorage.setItem("cvo_vocab",data.vocab);$("#vocab").value=data.vocab}
+const s=data.settings||{};if(["zh-Hant","zh-Hans","en"].includes(s.lang))lang=s.lang;
+if(["simple","adv"].includes(s.mode))mode=s.mode;
+$("#backupPw").value="";applyLang();status(t().backupOk)}
+catch(err){status(t().backupBad)}};
 applyLang();
 </script>
 <!-- update-check:start -->
 <script>
 (function(){try{
-var CUR="1.0.0",REPO="matthewksc1219/cantonese-voice-organizer",REMOTE=1;
+var CUR="1.1.0",REPO="matthewksc1219/cantonese-voice-organizer",REMOTE=1;
 var K="uc2_"+REPO.replace(/\W/g,"_");
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(K+k);localStorage.setItem(K+k,v)}catch(e){return null}}
 function lang(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(/lang|locale|language/i.test(k)){var v=localStorage.getItem(k)||"";if(/en/i.test(v))return"en";if(/hans|zh-cn|sc/i.test(v))return"zh-Hans";if(/hant|zh/i.test(v))return"zh-Hant"}}}catch(e){}
